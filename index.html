@@ -354,7 +354,7 @@ function PostModal({post,onSave,onClose,defaultDate}){
 /* ═══════════════════════════════════════════════════════════
    SECTION: DASHBOARD
 ═══════════════════════════════════════════════════════════ */
-function Dashboard({posts}){
+function Dashboard({posts, profile}){
   const todayStr = dateStr(TODAY);
   const weekStart = new Date(TODAY); weekStart.setDate(TODAY.getDate()-TODAY.getDay()+1);
   const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate()+6);
@@ -384,9 +384,12 @@ function Dashboard({posts}){
 
   return (
     <div className="space-y-6 p-6">
-      <div className="anim-fade-up">
-        <h1 className="text-2xl font-bold">Panel principal</h1>
-        <p className="text-sm mt-1" style={{color:'#444'}}>Hoy es {TODAY.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}</p>
+      <div className="anim-fade-up flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Hola, {profile?.name?.split(' ')[0] || 'bienvenida'} 👋</h1>
+          <p className="text-sm mt-1" style={{color:'#444'}}>Hoy es {TODAY.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}</p>
+        </div>
+        {profile?.photo && <img src={profile.photo} alt="" onError={e=>e.target.style.display='none'} style={{width:44,height:44,borderRadius:'50%',objectFit:'cover',border:'2px solid #FFD600'}}/>}
       </div>
 
       {/* Stats */}
@@ -751,14 +754,14 @@ function IdeasView(){
 /* ═══════════════════════════════════════════════════════════
    SECTION: METRICS
 ═══════════════════════════════════════════════════════════ */
-function MetricsView(){
+function MetricsView({ liveMetrics = METRICS, profile }){
   const [activePlat,setActivePlat]=useState('Instagram');
   const [mounted,setMounted]=useState(false);
   useEffect(()=>{ setTimeout(()=>setMounted(true),100); },[]);
 
-  const m=METRICS[activePlat];
-  const totalFollowers=Object.values(METRICS).reduce((s,x)=>s+x.followers,0);
-  const totalViews=Object.values(METRICS).reduce((s,x)=>s+x.views,0);
+  const m=liveMetrics[activePlat];
+  const totalFollowers=Object.values(liveMetrics).reduce((s,x)=>s+x.followers,0);
+  const totalViews=Object.values(liveMetrics).reduce((s,x)=>s+x.views,0);
 
   // Line chart labels (30 days)
   const labels30=Array.from({length:30},(_,i)=>{
@@ -768,7 +771,7 @@ function MetricsView(){
 
   // Bar chart
   const barLabels=Object.keys(METRICS).filter(p=>p!=='Blog');
-  const barData=barLabels.map(p=>METRICS[p].followers);
+  const barData=barLabels.map(p=>liveMetrics[p].followers);
   const barColors=barLabels.map(p=>PC[p].accent);
 
   function AnimNumber({value,prefix='',suffix=''}){
@@ -888,7 +891,7 @@ function MetricsView(){
       <div className="card p-5 anim-fade-up delay-7">
         <h3 className="font-semibold mb-4 text-sm">Engagement por plataforma</h3>
         <div className="space-y-3">
-          {Object.entries(METRICS).filter(([p])=>p!=='Blog').map(([p,d])=>(
+          {Object.entries(liveMetrics).filter(([p])=>p!=='Blog').map(([p,d])=>(
             <div key={p} className="flex items-center gap-4">
               <div className="w-24 text-xs font-semibold" style={{color:PC[p].text}}>{p}</div>
               <div className="flex-1 h-2 rounded-full overflow-hidden" style={{background:'#1a1a1a'}}>
@@ -1858,58 +1861,319 @@ function CarouselView(){
 }
 
 /* ═══════════════════════════════════════════════════════════
+   LOCALSTORAGE HOOK
+═══════════════════════════════════════════════════════════ */
+function useLocalStorage(key, initial) {
+  const [val, setVal] = useState(() => {
+    try {
+      const s = localStorage.getItem(key);
+      return s ? JSON.parse(s) : initial;
+    } catch { return initial; }
+  });
+  const set = useCallback(v => {
+    setVal(prev => {
+      const next = typeof v === 'function' ? v(prev) : v;
+      try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }, [key]);
+  return [val, set];
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ONBOARDING
+═══════════════════════════════════════════════════════════ */
+const PLAT_HANDLES = ['Instagram','TikTok','YouTube','LinkedIn','Blog'];
+
+function Onboarding({ onDone }) {
+  const [step, setStep] = useState(1);
+  const [name, setName] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [bio, setBio] = useState('');
+  const [handles, setHandles] = useState({ Instagram:'', TikTok:'', YouTube:'', LinkedIn:'', Blog:'' });
+  const [metrics, setMetrics] = useState({ Instagram:0, TikTok:0, YouTube:0, LinkedIn:0 });
+
+  const setH = (p, v) => setHandles(h => ({ ...h, [p]: v }));
+  const setM = (p, v) => setMetrics(m => ({ ...m, [p]: v }));
+
+  function finish() {
+    onDone({ name: name.trim() || 'Mi cuenta', photo, bio, handles, metrics, setupDone: true });
+  }
+
+  const placeholders = {
+    Instagram: '@tu_usuario', TikTok: '@tu_usuario',
+    YouTube: 'Nombre de tu canal', LinkedIn: 'linkedin.com/in/tuperfil', Blog: 'tudominio.com'
+  };
+  const metricLabels = { Instagram:'Seguidores IG', TikTok:'Seguidores TT', YouTube:'Suscriptores YT', LinkedIn:'Conexiones LI' };
+
+  return (
+    <div style={{ position:'fixed', inset:0, background:'#060606', zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
+      <div className="anim-scale" style={{ width:'100%', maxWidth:520, background:'#111', border:'1px solid rgba(255,214,0,.25)', borderRadius:24, overflow:'hidden' }}>
+        {/* Progress bar */}
+        <div style={{ height:3, background:'#1a1a1a' }}>
+          <div style={{ height:'100%', background:'#FFD600', width: step===1?'33%':step===2?'66%':'100%', transition:'width .4s ease', borderRadius:2 }}/>
+        </div>
+
+        <div className="p-6 sm:p-8">
+          {/* Logo */}
+          <div className="flex items-center gap-2 mb-6">
+            <Ico.Zap size={18}/><span className="font-bold" style={{color:'#FFD600'}}>Content<span style={{color:'#fff'}}>Studio</span></span>
+            <span className="pill ml-auto" style={{background:'#1a1a1a',color:'#555',fontSize:11}}>Paso {step} de 3</span>
+          </div>
+
+          {step === 1 && (
+            <div className="space-y-5 anim-fade-up">
+              <div>
+                <h2 className="text-xl font-bold mb-1">¡Bienvenida! 👋</h2>
+                <p className="text-sm" style={{color:'#555'}}>Configurá tu perfil para personalizar la app</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Tu nombre o marca *</label>
+                <input type="text" placeholder="Ej: Natalia Díaz / @natadiaz" value={name} onChange={e=>setName(e.target.value)} autoFocus/>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>URL de tu foto de perfil</label>
+                <input type="url" placeholder="https://..." value={photo} onChange={e=>setPhoto(e.target.value)}/>
+                {photo && <img src={photo} alt="" onError={e=>e.target.style.display='none'} style={{width:52,height:52,borderRadius:'50%',objectFit:'cover',marginTop:8,border:'2px solid #FFD600'}}/>}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Bio / Descripción corta</label>
+                <input type="text" placeholder="Creadora de contenido · Marketing Digital" value={bio} onChange={e=>setBio(e.target.value)}/>
+              </div>
+              <button onClick={()=>name.trim()&&setStep(2)} className="btn-gold w-full py-3" style={{opacity:name.trim()?1:.4}}>Continuar →</button>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-4 anim-fade-up">
+              <div>
+                <h2 className="text-xl font-bold mb-1">Tus cuentas 🔗</h2>
+                <p className="text-sm" style={{color:'#555'}}>Ingresá tus usuarios en cada plataforma</p>
+              </div>
+              {PLAT_HANDLES.map(p => (
+                <div key={p} className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{background:PC[p].bg,color:PC[p].text}}>{PC[p].icon}</div>
+                  <div className="flex-1">
+                    <input type="text" placeholder={placeholders[p]} value={handles[p]} onChange={e=>setH(p,e.target.value)}/>
+                  </div>
+                </div>
+              ))}
+              <div className="flex gap-3 pt-2">
+                <button onClick={()=>setStep(1)} className="btn-ghost flex-1">← Atrás</button>
+                <button onClick={()=>setStep(3)} className="btn-gold flex-1">Continuar →</button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4 anim-fade-up">
+              <div>
+                <h2 className="text-xl font-bold mb-1">Tus métricas actuales 📊</h2>
+                <p className="text-sm" style={{color:'#555'}}>Ingresá tus seguidores para el panel de métricas (podés editarlos después)</p>
+              </div>
+              {Object.keys(metricLabels).map(p => (
+                <div key={p} className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{background:PC[p].bg,color:PC[p].text}}>{PC[p].icon}</div>
+                  <div className="flex-1">
+                    <input type="number" placeholder={metricLabels[p]} value={metrics[p]||''} onChange={e=>setM(p,+e.target.value)} min={0}/>
+                  </div>
+                </div>
+              ))}
+              <div className="flex gap-3 pt-2">
+                <button onClick={()=>setStep(2)} className="btn-ghost flex-1">← Atrás</button>
+                <button onClick={finish} className="btn-gold flex-1">¡Listo, entrar! 🚀</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SETTINGS VIEW
+═══════════════════════════════════════════════════════════ */
+function SettingsView({ profile, setProfile }) {
+  const [f, setF] = useState({ ...profile });
+  const set = (k, v) => setF(p => ({ ...p, [k]: v }));
+  const setH = (p, v) => setF(prev => ({ ...prev, handles: { ...prev.handles, [p]: v } }));
+  const setM = (p, v) => setF(prev => ({ ...prev, metrics: { ...prev.metrics, [p]: +v } }));
+  const [saved, setSaved] = useState(false);
+
+  function save() {
+    setProfile({ ...f, setupDone: true });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  }
+
+  function reset() {
+    if (!confirm('¿Segura? Esto borrará TODOS tus datos y empezarás desde cero.')) return;
+    localStorage.clear();
+    window.location.reload();
+  }
+
+  const metricLabels = { Instagram:'Seguidores Instagram', TikTok:'Seguidores TikTok', YouTube:'Suscriptores YouTube', LinkedIn:'Conexiones LinkedIn' };
+  const placeholders = { Instagram:'@tu_usuario', TikTok:'@tu_usuario', YouTube:'Nombre del canal', LinkedIn:'linkedin.com/in/vos', Blog:'tudominio.com' };
+
+  return (
+    <div className="p-6 space-y-6 max-w-2xl">
+      <div className="anim-fade-up">
+        <h1 className="text-2xl font-bold">Configuración</h1>
+        <p className="text-sm mt-1" style={{color:'#444'}}>Editá tu perfil y cuentas vinculadas</p>
+      </div>
+
+      {/* Profile */}
+      <div className="card p-6 anim-fade-up delay-1" style={{borderColor:'rgba(255,214,0,.2)'}}>
+        <h3 className="font-bold mb-4 flex items-center gap-2"><span style={{color:'#FFD600'}}>👤</span> Perfil</h3>
+        <div className="flex items-center gap-4 mb-5">
+          {f.photo
+            ? <img src={f.photo} alt="" onError={e=>e.target.style.display='none'} style={{width:64,height:64,borderRadius:'50%',objectFit:'cover',border:'2px solid #FFD600'}}/>
+            : <div style={{width:64,height:64,borderRadius:'50%',background:'rgba(255,214,0,.1)',border:'2px solid rgba(255,214,0,.3)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'1.6rem'}}>
+                {f.name?f.name[0].toUpperCase():'?'}
+              </div>}
+          <div className="flex-1">
+            <div className="font-bold">{f.name||'Sin nombre'}</div>
+            <div className="text-xs mt-0.5" style={{color:'#555'}}>{f.bio||'Sin bio'}</div>
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Nombre / Marca</label>
+            <input type="text" value={f.name||''} onChange={e=>set('name',e.target.value)}/>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>URL foto de perfil</label>
+            <input type="url" value={f.photo||''} onChange={e=>set('photo',e.target.value)} placeholder="https://..."/>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Bio</label>
+            <input type="text" value={f.bio||''} onChange={e=>set('bio',e.target.value)} placeholder="Creadora de contenido · Marketing"/>
+          </div>
+        </div>
+      </div>
+
+      {/* Handles */}
+      <div className="card p-6 anim-fade-up delay-2">
+        <h3 className="font-bold mb-4 flex items-center gap-2"><span style={{color:'#FFD600'}}>🔗</span> Cuentas de redes sociales</h3>
+        <div className="space-y-3">
+          {PLAT_HANDLES.map(p => (
+            <div key={p} className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{background:PC[p].bg,color:PC[p].text}}>{PC[p].icon}</div>
+              <input type="text" placeholder={placeholders[p]} value={(f.handles||{})[p]||''} onChange={e=>setH(p,e.target.value)}/>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Metrics */}
+      <div className="card p-6 anim-fade-up delay-3">
+        <h3 className="font-bold mb-4 flex items-center gap-2"><span style={{color:'#FFD600'}}>📊</span> Mis métricas actuales</h3>
+        <div className="space-y-3">
+          {Object.keys(metricLabels).map(p => (
+            <div key={p} className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{background:PC[p].bg,color:PC[p].text}}>{PC[p].icon}</div>
+              <div className="flex-1">
+                <input type="number" placeholder={metricLabels[p]} value={(f.metrics||{})[p]||''} onChange={e=>setM(p,e.target.value)} min={0}/>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex gap-3 anim-fade-up delay-4">
+        <button onClick={save} className="btn-gold flex-1 py-3">
+          {saved ? '✅ ¡Guardado!' : '💾 Guardar cambios'}
+        </button>
+      </div>
+
+      {/* Danger zone */}
+      <div className="card p-5 anim-fade-up delay-5" style={{borderColor:'rgba(239,68,68,.2)'}}>
+        <h3 className="font-semibold mb-2 text-sm" style={{color:'#ef4444'}}>Zona peligrosa</h3>
+        <p className="text-xs mb-3" style={{color:'#555'}}>Borra todos tus datos y reinicia la app desde cero. Esta acción no se puede deshacer.</p>
+        <button onClick={reset} className="btn-ghost text-sm px-4 py-2" style={{borderColor:'rgba(239,68,68,.3)',color:'#ef4444'}}>Reiniciar app</button>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
    ROOT APP
 ═══════════════════════════════════════════════════════════ */
+const IcoSettings = ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>;
+const IcoCarousel = ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3l-4 4-4-4"/></svg>;
+
 const NAV = [
-  { id:'dashboard', label:'Dashboard', Icon: Ico.Dashboard },
-  { id:'posts',     label:'Posts',     Icon: Ico.Posts },
-  { id:'calendar',  label:'Calendario',Icon: Ico.Calendar },
-  { id:'ideas',     label:'Ideas',     Icon: Ico.Ideas },
-  { id:'metrics',   label:'Métricas',  Icon: Ico.Metrics },
-  { id:'scripts',   label:'Guiones IA',Icon: Ico.Scripts },
-  { id:'carousel',  label:'Carruseles',Icon: ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3l-4 4-4-4"/></svg> },
+  { id:'dashboard', label:'Dashboard',  Icon: Ico.Dashboard },
+  { id:'posts',     label:'Posts',      Icon: Ico.Posts },
+  { id:'calendar',  label:'Calendario', Icon: Ico.Calendar },
+  { id:'ideas',     label:'Ideas',      Icon: Ico.Ideas },
+  { id:'metrics',   label:'Métricas',   Icon: Ico.Metrics },
+  { id:'scripts',   label:'Guiones IA', Icon: Ico.Scripts, badge:'IA' },
+  { id:'carousel',  label:'Carruseles', Icon: IcoCarousel,  badge:'IA' },
+  { id:'settings',  label:'Perfil',     Icon: IcoSettings },
 ];
 
 function App(){
-  const [page,setPage]=useState('dashboard');
-  const [posts,setPosts]=useState(INIT_POSTS);
+  const [page, setPage] = useState('dashboard');
+  const [profile, setProfile] = useLocalStorage('cs_profile', null);
+  const [posts,   setPosts]   = useLocalStorage('cs_posts',   INIT_POSTS);
+
+  // Merge real metrics from profile into METRICS display object
+  const liveMetrics = useMemo(() => {
+    if (!profile?.metrics) return METRICS;
+    const m = { ...METRICS };
+    Object.keys(profile.metrics).forEach(p => {
+      if (m[p] && profile.metrics[p]) m[p] = { ...m[p], followers: profile.metrics[p] };
+    });
+    return m;
+  }, [profile]);
+
+  if (!profile?.setupDone) return <Onboarding onDone={setProfile}/>;
 
   const PageComp = {
-    dashboard: <Dashboard posts={posts}/>,
+    dashboard: <Dashboard posts={posts} profile={profile}/>,
     posts:     <PostsView posts={posts} setPosts={setPosts}/>,
     calendar:  <CalendarView posts={posts} setPosts={setPosts}/>,
     ideas:     <IdeasView/>,
-    metrics:   <MetricsView/>,
+    metrics:   <MetricsView liveMetrics={liveMetrics} profile={profile}/>,
     scripts:   <ScriptsView/>,
     carousel:  <CarouselView/>,
+    settings:  <SettingsView profile={profile} setProfile={setProfile}/>,
   }[page];
+
+  // Avatar helper
+  const initials = (profile.name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
 
   return (
     <div style={{display:'flex',minHeight:'100vh'}}>
       {/* Sidebar */}
-      <aside className="sidebar" style={{width:220,background:'#0a0a0a',borderRight:'1px solid #1a1a1a',padding:'24px 12px',display:'flex',flexDirection:'column',position:'fixed',top:0,left:0,height:'100vh',zIndex:30,flexShrink:0}}>
-        {/* Logo */}
-        <div className="flex items-center gap-2 px-2 mb-8">
-          <Ico.Zap size={20}/>
-          <span className="font-bold text-base" style={{letterSpacing:'-.3px'}}>
-            <span style={{color:'#FFD600'}}>Content</span>
-            <span>Studio</span>
-          </span>
+      <aside className="sidebar" style={{width:220,background:'#0a0a0a',borderRight:'1px solid #1a1a1a',padding:'20px 12px',display:'flex',flexDirection:'column',position:'fixed',top:0,left:0,height:'100vh',zIndex:30,flexShrink:0}}>
+
+        {/* Profile card */}
+        <div className="flex items-center gap-3 px-2 mb-6 pb-5" style={{borderBottom:'1px solid #1a1a1a'}}>
+          {profile.photo
+            ? <img src={profile.photo} alt="" onError={e=>{e.target.style.display='none';}} style={{width:38,height:38,borderRadius:'50%',objectFit:'cover',border:'2px solid #FFD600',flexShrink:0}}/>
+            : <div style={{width:38,height:38,borderRadius:'50%',background:'rgba(255,214,0,.15)',border:'2px solid rgba(255,214,0,.4)',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,fontSize:13,color:'#FFD600',flexShrink:0}}>{initials}</div>
+          }
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold text-sm truncate">{profile.name}</div>
+            <div className="text-xs truncate" style={{color:'#444'}}>{profile.bio||'Content Creator'}</div>
+          </div>
         </div>
 
-        <nav className="space-y-0.5 flex-1">
+        <nav className="space-y-0.5 flex-1 overflow-y-auto">
           {NAV.map(n=>(
             <button key={n.id} onClick={()=>setPage(n.id)} className={`nav-item ${page===n.id?'active':''}`}>
               <span className="nav-icon" style={{color:page===n.id?'#FFD600':'#3a3a3a'}}><n.Icon/></span>
               {n.label}
-              {(n.id==='scripts'||n.id==='carousel')&&<span className="pill ml-auto" style={{background:'rgba(255,214,0,.12)',color:'#FFD600',fontSize:9}}>IA</span>}
+              {n.badge&&<span className="pill ml-auto" style={{background:'rgba(255,214,0,.12)',color:'#FFD600',fontSize:9}}>{n.badge}</span>}
             </button>
           ))}
         </nav>
 
-        {/* Footer */}
         <div className="px-2 pt-4" style={{borderTop:'1px solid #1a1a1a'}}>
-          <div className="text-xs" style={{color:'#2a2a2a',fontFamily:'DM Mono'}}>v2.0 · Content Studio</div>
+          <div className="text-xs" style={{color:'#2a2a2a',fontFamily:'DM Mono'}}>v3.0 · Content Studio</div>
         </div>
       </aside>
 
@@ -1920,13 +2184,13 @@ function App(){
         </div>
       </div>
 
-      {/* Bottom nav (mobile) */}
-      <nav className="bottom-nav" style={{position:'fixed',bottom:0,left:0,right:0,background:'#0a0a0a',borderTop:'1px solid #1a1a1a',zIndex:30,padding:'8px 4px 12px',justifyContent:'space-around',alignItems:'center'}}>
+      {/* Bottom nav mobile */}
+      <nav className="bottom-nav" style={{position:'fixed',bottom:0,left:0,right:0,background:'#0a0a0a',borderTop:'1px solid #1a1a1a',zIndex:30,padding:'6px 2px 10px',justifyContent:'space-around',alignItems:'center'}}>
         {NAV.map(n=>(
           <button key={n.id} onClick={()=>setPage(n.id)}
-            style={{display:'flex',flexDirection:'column',alignItems:'center',gap:3,background:'transparent',border:'none',cursor:'pointer',padding:'4px 6px',color:page===n.id?'#FFD600':'#3a3a3a',transition:'color .15s',minWidth:44}}>
+            style={{display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'transparent',border:'none',cursor:'pointer',padding:'3px 4px',color:page===n.id?'#FFD600':'#3a3a3a',transition:'color .15s',minWidth:36}}>
             <n.Icon/>
-            <span style={{fontSize:9,fontWeight:600,fontFamily:'Space Grotesk',letterSpacing:'.3px'}}>{n.label}</span>
+            <span style={{fontSize:8,fontWeight:600,fontFamily:'Space Grotesk',letterSpacing:'.2px'}}>{n.label}</span>
           </button>
         ))}
       </nav>
