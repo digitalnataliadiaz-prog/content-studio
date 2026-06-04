@@ -1969,13 +1969,126 @@ const PLATFORM_INFO = {
   },
 };
 
+function StepsList({ steps, color, link, linkLabel }) {
+  return (
+    <div className="p-4 rounded-xl space-y-2" style={{background:'#0d0d0d',border:'1px solid #1e1e1e'}}>
+      <div className="text-xs font-bold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Pasos para configurar:</div>
+      {steps.map((s,i) => (
+        <div key={i} className="flex gap-2 text-xs" style={{color:'#666'}}>
+          <span style={{color,fontFamily:'DM Mono',fontWeight:700,flexShrink:0}}>{i+1}.</span>
+          <span>{s}</span>
+        </div>
+      ))}
+      <a href={link} target="_blank" rel="noopener" className="inline-block mt-2 text-xs font-semibold" style={{color}}>{linkLabel}</a>
+    </div>
+  );
+}
+
+function ErrorBox({ msg }) {
+  return <div className="text-xs px-3 py-2 rounded-lg" style={{background:'rgba(239,68,68,.1)',color:'#ef4444'}}>{msg}</div>;
+}
+
+function ConnectedCard({ data, color, stats, extra, onDisconnect }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 p-4 rounded-xl" style={{background:'rgba(74,222,128,.05)',border:'1px solid rgba(74,222,128,.15)'}}>
+        {data.avatar && <img src={data.avatar} alt="" style={{width:48,height:48,borderRadius:'50%',objectFit:'cover',border:`2px solid ${color}`}}/>}
+        <div className="flex-1 min-w-0">
+          <div className="font-bold text-sm truncate">{data.name}</div>
+          {extra && <div className="text-xs" style={{color:'#555'}}>{extra}</div>}
+          <div className="text-xs mt-0.5" style={{color:'#4ADE80'}}>✓ Conectado</div>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        {stats.map(s => (
+          <div key={s.l} className="card p-3 text-center" style={{borderColor:color+'22'}}>
+            <div className="font-bold font-mono" style={{color,fontSize:'1.3rem'}}>{s.v}</div>
+            <div className="text-xs mt-0.5" style={{color:'#555'}}>{s.l}</div>
+          </div>
+        ))}
+      </div>
+      {data.bio && <p className="text-xs" style={{color:'#555',lineHeight:1.5}}>{data.bio}</p>}
+      <button onClick={onDisconnect} className="btn-ghost text-xs px-4 py-2"
+        style={{borderColor:'rgba(239,68,68,.2)',color:'#ef4444'}}>
+        Desconectar
+      </button>
+    </div>
+  );
+}
+
 function IntegrationsView({ connections, setConnections, profile }) {
+  // Capture OAuth tokens from URL on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash;
+    if (params.get('ig_token') && hash.includes('ig_connected')) {
+      const token = params.get('ig_token');
+      setConnections(prev => ({ ...prev, instagram: { token, connectedAt: new Date().toISOString() } }));
+      window.history.replaceState({}, '', window.location.pathname);
+      fetchIgProfile(token);
+    }
+    if (params.get('tt_token') && hash.includes('tt_connected')) {
+      const token = params.get('tt_token');
+      setConnections(prev => ({ ...prev, tiktok: { token, connectedAt: new Date().toISOString() } }));
+      window.history.replaceState({}, '', window.location.pathname);
+      fetchTtProfile(token);
+    }
+  }, []);
+
   const [ytKey, setYtKey]     = useState(connections?.youtube?.apiKey || '');
   const [ytHandle, setYtHandle] = useState(connections?.youtube?.handle || (profile?.handles?.YouTube || ''));
   const [ytLoading, setYtLoading] = useState(false);
-  const [ytData, setYtData]   = useState(connections?.youtube?.data || null);
-  const [ytError, setYtError] = useState('');
-  const [expanded, setExpanded] = useState('YouTube');
+  const [ytData,    setYtData]    = useState(connections?.youtube?.data || null);
+  const [ytError,   setYtError]   = useState('');
+  const [igData,    setIgData]    = useState(connections?.instagram?.profileData || null);
+  const [igLoading, setIgLoading] = useState(false);
+  const [igError,   setIgError]   = useState('');
+  const [ttData,    setTtData]    = useState(connections?.tiktok?.profileData || null);
+  const [ttLoading, setTtLoading] = useState(false);
+  const [ttError,   setTtError]   = useState('');
+  const [expanded,  setExpanded]  = useState('Instagram');
+
+  async function fetchIgProfile(token) {
+    setIgLoading(true); setIgError('');
+    try {
+      const res = await fetch(`/api/instagram/profile?token=${encodeURIComponent(token)}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error);
+      setIgData(data);
+      setConnections(prev => ({ ...prev, instagram: { ...prev.instagram, profileData: data } }));
+    } catch(e) { setIgError(e.message); }
+    setIgLoading(false);
+  }
+
+  async function fetchTtProfile(token) {
+    setTtLoading(true); setTtError('');
+    try {
+      const res = await fetch(`/api/tiktok/profile?token=${encodeURIComponent(token)}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error);
+      setTtData(data);
+      setConnections(prev => ({ ...prev, tiktok: { ...prev.tiktok, profileData: data } }));
+    } catch(e) { setTtError(e.message); }
+    setTtLoading(false);
+  }
+
+  // Auto-fetch profiles if tokens exist but data not loaded
+  useEffect(() => {
+    if (connections?.instagram?.token && !igData) fetchIgProfile(connections.instagram.token);
+    if (connections?.tiktok?.token && !ttData) fetchTtProfile(connections.tiktok.token);
+  }, []);
+
+  function connectIG() { window.location.href = '/api/instagram/auth'; }
+  function connectTT() { window.location.href = '/api/tiktok/auth'; }
+
+  function disconnectIG() {
+    setIgData(null); setIgError('');
+    setConnections(prev => ({ ...prev, instagram: null }));
+  }
+  function disconnectTT() {
+    setTtData(null); setTtError('');
+    setConnections(prev => ({ ...prev, tiktok: null }));
+  }
 
   async function connectYT() {
     if (!ytKey.trim() || !ytHandle.trim()) return;
@@ -2031,114 +2144,130 @@ function IntegrationsView({ connections, setConnections, profile }) {
         const connected = plat === 'YouTube' && !!ytData;
         const isOpen = expanded === plat;
         return (
-          <div key={plat} className={`card anim-fade-up delay-${i+2}`} style={{borderColor: connected ? '#4ADE8033' : isOpen ? info.color+'33' : ''}}>
-            {/* Header */}
-            <button onClick={() => setExpanded(isOpen ? null : plat)}
-              className="w-full flex items-center gap-4 p-5 text-left"
-              style={{background:'transparent',border:'none',cursor:'pointer'}}>
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0" style={{background:info.bg,color:info.color}}>
-                {PC[plat]?.icon || plat.slice(0,2)}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold flex items-center gap-2">
-                  {info.label}
-                  <StatusBadge status={info.status} connected={connected}/>
+          {(() => {
+            const igConnected  = plat==='Instagram' && !!igData;
+            const ttConnected  = plat==='TikTok'    && !!ttData;
+            const ytConnected  = plat==='YouTube'   && !!ytData;
+            const isConnected  = igConnected || ttConnected || ytConnected;
+            return (
+            <div key={plat} className={`card anim-fade-up delay-${i+2}`}
+              style={{borderColor: isConnected ? '#4ADE8033' : isOpen ? info.color+'33' : ''}}>
+
+              {/* Header */}
+              <button onClick={() => setExpanded(isOpen ? null : plat)}
+                className="w-full flex items-center gap-4 p-5 text-left"
+                style={{background:'transparent',border:'none',cursor:'pointer'}}>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0"
+                  style={{background:info.bg, color:info.color}}>
+                  {PC[plat]?.icon || plat.slice(0,2)}
                 </div>
-                <div className="text-xs mt-0.5 truncate" style={{color:'#555'}}>{info.description}</div>
-              </div>
-              <span style={{color:'#444',fontSize:12,flexShrink:0}}>{isOpen ? '▲' : '▼'}</span>
-            </button>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold flex items-center gap-2">
+                    {info.label}
+                    <StatusBadge status={info.status} connected={isConnected}/>
+                  </div>
+                  <div className="text-xs mt-0.5 truncate" style={{color:'#555'}}>{info.description}</div>
+                </div>
+                <span style={{color:'#444',fontSize:12,flexShrink:0}}>{isOpen ? '▲' : '▼'}</span>
+              </button>
 
-            {/* Expanded content */}
-            {isOpen && (
-              <div className="px-5 pb-5 space-y-4 anim-fade-up">
-                <div style={{borderTop:'1px solid #1e1e1e',paddingTop:16}}>
+              {/* Expanded */}
+              {isOpen && (
+                <div className="px-5 pb-5 space-y-4 anim-fade-up">
+                  <div style={{borderTop:'1px solid #1e1e1e',paddingTop:16}}>
 
-                  {/* YouTube - live connection */}
-                  {plat === 'YouTube' && !connected && (
-                    <div className="space-y-3">
-                      <div className="p-4 rounded-xl space-y-2" style={{background:'#0d0d0d',border:'1px solid #1e1e1e'}}>
-                        <div className="text-xs font-bold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Pasos para obtener tu API key:</div>
-                        {info.steps.map((s,i)=>(
-                          <div key={i} className="flex gap-2 text-xs" style={{color:'#666'}}>
-                            <span style={{color:'#FFD600',fontFamily:'DM Mono',fontWeight:700,flexShrink:0}}>{i+1}.</span>
-                            <span>{s}</span>
-                          </div>
-                        ))}
-                        <a href={info.link} target="_blank" rel="noopener" className="inline-block mt-2 text-xs font-semibold" style={{color:'#FF0000'}}>{info.linkLabel}</a>
+                    {/* ── YOUTUBE ── */}
+                    {plat==='YouTube' && !ytConnected && (
+                      <div className="space-y-3">
+                        <StepsList steps={info.steps} color="#FF0000" link={info.link} linkLabel={info.linkLabel}/>
+                        <div>
+                          <label className="block text-xs font-semibold mb-1" style={{color:'#555',textTransform:'uppercase',letterSpacing:'.5px'}}>API Key</label>
+                          <input type="password" placeholder="AIzaSy..." value={ytKey} onChange={e=>setYtKey(e.target.value)}/>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold mb-1" style={{color:'#555',textTransform:'uppercase',letterSpacing:'.5px'}}>Handle del canal</label>
+                          <input type="text" placeholder="@tucanal" value={ytHandle} onChange={e=>setYtHandle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&connectYT()}/>
+                        </div>
+                        {ytError && <ErrorBox msg={ytError}/>}
+                        <button onClick={connectYT} disabled={ytLoading||!ytKey.trim()||!ytHandle.trim()} className="btn-gold w-full py-3"
+                          style={{opacity:ytKey.trim()&&ytHandle.trim()?1:.4}}>
+                          {ytLoading ? '⏳ Conectando...' : '🔗 Conectar YouTube'}
+                        </button>
                       </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1" style={{color:'#555',textTransform:'uppercase',letterSpacing:'.5px'}}>YouTube API Key</label>
-                        <input type="password" placeholder="AIzaSy..." value={ytKey} onChange={e=>setYtKey(e.target.value)}/>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1" style={{color:'#555',textTransform:'uppercase',letterSpacing:'.5px'}}>Handle de tu canal</label>
-                        <input type="text" placeholder="@tucanal" value={ytHandle} onChange={e=>setYtHandle(e.target.value)}
-                          onKeyDown={e=>e.key==='Enter'&&connectYT()}/>
-                      </div>
-                      {ytError && <div className="text-xs px-3 py-2 rounded-lg" style={{background:'rgba(239,68,68,.1)',color:'#ef4444'}}>{ytError}</div>}
-                      <button onClick={connectYT} disabled={ytLoading||!ytKey.trim()||!ytHandle.trim()} className="btn-gold w-full py-3"
-                        style={{opacity:ytKey.trim()&&ytHandle.trim()?1:.4}}>
-                        {ytLoading ? '⏳ Conectando...' : '🔗 Conectar YouTube'}
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {plat==='YouTube' && ytConnected && (
+                      <ConnectedCard data={ytData} color="#FF5555"
+                        stats={[{l:'Suscriptores',v:fmtNum(ytData.subscribers)},{l:'Vistas',v:fmtNum(ytData.views)},{l:'Videos',v:fmtNum(ytData.videos)}]}
+                        onDisconnect={disconnectYT}/>
+                    )}
 
-                  {/* YouTube - connected state */}
-                  {plat === 'YouTube' && connected && (
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3 p-4 rounded-xl" style={{background:'rgba(74,222,128,.06)',border:'1px solid rgba(74,222,128,.15)'}}>
-                        {ytData.thumbnail && <img src={ytData.thumbnail} alt="" style={{width:48,height:48,borderRadius:'50%',objectFit:'cover'}}/>}
-                        <div className="flex-1">
-                          <div className="font-bold text-sm">{ytData.name}</div>
-                          <div className="text-xs mt-0.5" style={{color:'#4ADE80'}}>✓ Conectado exitosamente</div>
+                    {/* ── INSTAGRAM ── */}
+                    {plat==='Instagram' && !igConnected && (
+                      <div className="space-y-3">
+                        <StepsList steps={info.steps} color="#E1306C" link={info.link} linkLabel={info.linkLabel}/>
+                        <div className="p-4 rounded-xl text-xs" style={{background:'rgba(225,48,108,.06)',border:'1px solid rgba(225,48,108,.2)',color:'#ccc',lineHeight:1.6}}>
+                          <strong style={{color:'#FF6B9D'}}>Requisito:</strong> Tu app en Meta tiene que tener como <strong>Redirect URI</strong> exactamente:<br/>
+                          <code style={{color:'#FFD600',fontFamily:'DM Mono',wordBreak:'break-all'}}>
+                            {window.location.origin}/api/instagram/callback
+                          </code>
+                        </div>
+                        {igError && <ErrorBox msg={igError}/>}
+                        <button onClick={connectIG} className="w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2"
+                          style={{background:'linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)',color:'#fff',border:'none',cursor:'pointer'}}>
+                          <span>📸</span> Conectar Instagram con Meta
+                        </button>
+                        {igLoading && <div className="text-xs text-center" style={{color:'#555'}}>⏳ Cargando perfil...</div>}
+                      </div>
+                    )}
+                    {plat==='Instagram' && igConnected && (
+                      <ConnectedCard data={igData} color="#E1306C"
+                        stats={[{l:'Seguidores',v:fmtNum(igData.followers)},{l:'Siguiendo',v:fmtNum(igData.following)},{l:'Posts',v:fmtNum(igData.posts)}]}
+                        extra={igData.username ? `@${igData.username}` : ''}
+                        onDisconnect={disconnectIG}/>
+                    )}
+
+                    {/* ── TIKTOK ── */}
+                    {plat==='TikTok' && !ttConnected && (
+                      <div className="space-y-3">
+                        <StepsList steps={info.steps} color="#69C9D0" link={info.link} linkLabel={info.linkLabel}/>
+                        <div className="p-4 rounded-xl text-xs" style={{background:'rgba(105,201,208,.06)',border:'1px solid rgba(105,201,208,.2)',color:'#ccc',lineHeight:1.6}}>
+                          <strong style={{color:'#69C9D0'}}>Redirect URI para tu app TikTok:</strong><br/>
+                          <code style={{color:'#FFD600',fontFamily:'DM Mono',wordBreak:'break-all'}}>
+                            {window.location.origin}/api/tiktok/callback
+                          </code>
+                        </div>
+                        {ttError && <ErrorBox msg={ttError}/>}
+                        <button onClick={connectTT} className="w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2"
+                          style={{background:'#111',color:'#fff',border:'1px solid #69C9D0',cursor:'pointer'}}>
+                          <span>🎵</span> Conectar TikTok
+                        </button>
+                        {ttLoading && <div className="text-xs text-center" style={{color:'#555'}}>⏳ Cargando perfil...</div>}
+                      </div>
+                    )}
+                    {plat==='TikTok' && ttConnected && (
+                      <ConnectedCard data={ttData} color="#69C9D0"
+                        stats={[{l:'Seguidores',v:fmtNum(ttData.followers)},{l:'Me gustas',v:fmtNum(ttData.likes)},{l:'Videos',v:fmtNum(ttData.videos)}]}
+                        onDisconnect={disconnectTT}/>
+                    )}
+
+                    {/* ── LINKEDIN (próximo) ── */}
+                    {plat==='LinkedIn' && (
+                      <div className="space-y-3">
+                        <StepsList steps={info.steps} color="#0077B5" link={info.link} linkLabel={info.linkLabel}/>
+                        <div className="flex items-center gap-2 p-3 rounded-xl text-xs"
+                          style={{background:'rgba(0,119,181,.05)',border:'1px solid rgba(0,119,181,.15)',color:'#888'}}>
+                          <span>⏳</span>
+                          <span>Cuando tengas tu Client ID de LinkedIn, avisame y lo conecto en minutos.</span>
                         </div>
                       </div>
-                      <div className="grid grid-cols-3 gap-3">
-                        {[
-                          {label:'Suscriptores', val: fmtNum(ytData.subscribers)},
-                          {label:'Vistas totales', val: fmtNum(ytData.views)},
-                          {label:'Videos',        val: fmtNum(ytData.videos)},
-                        ].map(s=>(
-                          <div key={s.label} className="card p-3 text-center" style={{borderColor:'rgba(255,0,0,.15)'}}>
-                            <div className="font-bold font-mono" style={{color:'#FF5555',fontSize:'1.3rem'}}>{s.val}</div>
-                            <div className="text-xs mt-0.5" style={{color:'#555'}}>{s.label}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <button onClick={disconnectYT} className="btn-ghost text-xs px-4 py-2" style={{borderColor:'rgba(239,68,68,.2)',color:'#ef4444'}}>
-                        Desconectar
-                      </button>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Other platforms - coming soon */}
-                  {plat !== 'YouTube' && (
-                    <div className="space-y-3">
-                      <div className="p-4 rounded-xl space-y-2" style={{background:'#0d0d0d',border:'1px solid #1e1e1e'}}>
-                        <div className="text-xs font-bold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Pasos para habilitar:</div>
-                        {info.steps.map((s,i)=>(
-                          <div key={i} className="flex gap-2 text-xs" style={{color:'#666'}}>
-                            <span style={{color:info.color,fontFamily:'DM Mono',fontWeight:700,flexShrink:0}}>{i+1}.</span>
-                            <span>{s}</span>
-                          </div>
-                        ))}
-                        <a href={info.link} target="_blank" rel="noopener" className="inline-block mt-2 text-xs font-semibold" style={{color:info.color}}>{info.linkLabel}</a>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1" style={{color:'#555',textTransform:'uppercase',letterSpacing:'.5px'}}>Client ID / API Key (cuando lo tengas)</label>
-                        <input type="password" placeholder="Pegá tu key aquí cuando tengas aprobación..." disabled style={{opacity:.4,cursor:'not-allowed'}}/>
-                      </div>
-                      <div className="flex items-center gap-2 p-3 rounded-xl text-xs" style={{background:'rgba(255,214,0,.05)',border:'1px solid rgba(255,214,0,.1)',color:'#888'}}>
-                        <span>⏳</span>
-                        <span>Una vez que tengas la aprobación de {plat}, avisame y lo conecto en minutos.</span>
-                      </div>
-                    </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+            );
+          })()}
         );
       })}
 
