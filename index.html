@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Content Studio</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        gold: { DEFAULT:'#FFD600', light:'#FFE040', dim:'rgba(255,214,0,.12)' },
+        surface: { DEFAULT:'#111111', raised:'#181818', border:'#222222', hover:'#1E1E1E' }
+      },
+      fontFamily: { sans:['Space Grotesk','sans-serif'], mono:['DM Mono','monospace'] }
+    }
+  }
+}
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;min-height:100%}
+body{background:#080808;font-family:'Space Grotesk',sans-serif;color:#fff;overflow-x:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:#0d0d0d}
+::-webkit-scrollbar-thumb{background:#2a2a2a;border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:#FFD600}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes countUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes slideRight{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+.anim-fade-up{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
+.anim-fade-in{animation:fadeIn .3s ease both}
+.anim-scale{animation:scaleIn .35s cubic-bezier(.22,1,.36,1) both}
+.anim-slide-right{animation:slideRight .3s cubic-bezier(.22,1,.36,1) both}
+
+.delay-1{animation-delay:.05s}
+.delay-2{animation-delay:.1s}
+.delay-3{animation-delay:.15s}
+.delay-4{animation-delay:.2s}
+.delay-5{animation-delay:.25s}
+.delay-6{animation-delay:.3s}
+.delay-7{animation-delay:.35s}
+.delay-8{animation-delay:.4s}
+
+.card{background:#111;border:1px solid #1e1e1e;border-radius:16px;transition:border-color .2s,transform .2s,box-shadow .2s}
+.card:hover{border-color:#2a2a2a;transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.card-gold{border-color:rgba(255,214,0,.25)!important;box-shadow:0 0 24px rgba(255,214,0,.08)}
+
+input,select,textarea{background:#181818;border:1px solid #2a2a2a;color:#fff;border-radius:10px;padding:10px 14px;width:100%;font-family:'Space Grotesk',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+input:focus,select:focus,textarea:focus{border-color:#FFD600}
+select option{background:#181818}
+
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase}
+
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;cursor:pointer;transition:background .15s,color .15s;color:#555;font-size:14px;font-weight:500;border:none;background:transparent;width:100%;text-align:left}
+.nav-item:hover{background:#181818;color:#888}
+.nav-item.active{background:rgba(255,214,0,.1);color:#FFD600}
+.nav-item.active .nav-icon{color:#FFD600}
+
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(6px);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+
+.btn-gold{background:#FFD600;color:#080808;font-weight:700;border:none;border-radius:12px;padding:10px 20px;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:14px;transition:background .15s,transform .1s}
+.btn-gold:hover{background:#FFE040;transform:scale(1.02)}
+.btn-ghost{background:transparent;color:#555;border:1px solid #2a2a2a;border-radius:12px;padding:10px 20px;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:14px;transition:all .15s}
+.btn-ghost:hover{border-color:#444;color:#888}
+
+.metric-number{font-size:clamp(2rem,5vw,3.5rem);font-weight:800;font-family:'DM Mono',monospace;letter-spacing:-2px;color:#FFD600;line-height:1}
+
+.cal-day{min-height:88px;border:1px solid #1a1a1a;border-radius:10px;padding:6px;cursor:pointer;transition:all .15s;background:#0d0d0d;position:relative;overflow:hidden}
+.cal-day:hover{border-color:#333;background:#111}
+.cal-day.has-posts{border-color:rgba(255,214,0,.3);background:#111}
+.cal-day.today{border-color:#FFD600!important;background:#111;box-shadow:0 0 12px rgba(255,214,0,.15)}
+.cal-day.other-month{opacity:.3}
+.cal-day.selected{border-color:#FFD600;background:#1a1a00}
+
+/* Typing cursor */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.cursor::after{content:'|';animation:blink 1s infinite;color:#FFD600}
+
+/* Gradient text */
+.text-gradient{background:linear-gradient(135deg,#FFD600,#FF8C00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+
+/* Bottom nav mobile */
+.bottom-nav{display:none}
+@media(max-width:767px){
+  .sidebar{display:none!important}
+  .bottom-nav{display:flex!important}
+  .main-content{margin-left:0!important;padding-bottom:80px!important}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+/* ═══════════════════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════════════════ */
+const TODAY = new Date();
+const YYYY = TODAY.getFullYear();
+const MM = TODAY.getMonth();
+
+function dateStr(d) { return d.toISOString().split('T')[0]; }
+
+const PLATFORMS = ['Instagram','TikTok','YouTube','LinkedIn','Blog'];
+const PC = {
+  Instagram:{ bg:'rgba(225,48,108,.15)', accent:'#E1306C', text:'#FF6B9D', icon:'IG' },
+  TikTok:   { bg:'rgba(105,201,208,.15)', accent:'#69C9D0', text:'#69C9D0', icon:'TT' },
+  YouTube:  { bg:'rgba(255,0,0,.15)',     accent:'#FF0000', text:'#FF5555', icon:'YT' },
+  LinkedIn: { bg:'rgba(0,119,181,.15)',   accent:'#0077B5', text:'#4DA6FF', icon:'LI' },
+  Blog:     { bg:'rgba(255,214,0,.15)',   accent:'#FFD600', text:'#FFD600', icon:'BG' },
+};
+const SC = {
+  Borrador: { bg:'rgba(255,255,255,.06)', text:'#666', dot:'#444' },
+  Listo:    { bg:'rgba(255,214,0,.12)',   text:'#FFD600', dot:'#FFD600' },
+  Publicado:{ bg:'rgba(74,222,128,.12)',  text:'#4ADE80', dot:'#4ADE80' },
+};
+
+let uid = 20;
+const mkd = (days, plat, title, status) => {
+  const d = new Date(TODAY); d.setDate(d.getDate() + days);
+  return { id: uid++, title, platform: plat, date: dateStr(d), status, description:'', image:'' };
+};
+
+const INIT_POSTS = [
+  mkd(-10,'Instagram','Carrusel: 5 errores que destruyen tu engagement','Publicado'),
+  mkd(-8, 'TikTok',  'POV: crecí 10k en 30 días haciendo esto','Publicado'),
+  mkd(-6, 'YouTube', 'Mi estrategia completa de contenido 2025','Publicado'),
+  mkd(-5, 'LinkedIn','Lecciones después de 3 años de personal branding','Publicado'),
+  mkd(-3, 'Instagram','Reel: behind the scenes de mi setup','Publicado'),
+  mkd(-2, 'Blog',    'SEO para creadores: la guía definitiva','Publicado'),
+  mkd(-1, 'TikTok',  'Trend alert: el audio que está rompiendo esta semana','Publicado'),
+  mkd(0,  'Instagram','5 tips para crecer orgánicamente en 2025','Listo'),
+  mkd(0,  'LinkedIn','El futuro del marketing B2B','Listo'),
+  mkd(1,  'TikTok',  'Tutorial: edición viral con CapCut en 5 min','Listo'),
+  mkd(2,  'YouTube', 'Cómo monetizar tu canal desde cero','Listo'),
+  mkd(3,  'Instagram','Carrusel: mejores horarios para postear','Borrador'),
+  mkd(4,  'Blog',    'Copywriting que convierte: fórmulas que uso','Borrador'),
+  mkd(5,  'TikTok',  'Mi setup completo para grabar en casa','Borrador'),
+  mkd(6,  'LinkedIn','Personal branding: framework en 5 pasos','Borrador'),
+  mkd(7,  'YouTube', 'Colaboraciones que multiplicaron mis views x10','Borrador'),
+  mkd(8,  'Instagram','Reels vs Stories: análisis con datos reales','Borrador'),
+  mkd(10, 'Blog',    'Cómo construir una audiencia desde cero','Borrador'),
+  mkd(12, 'TikTok',  'Duet + Stitch: estrategia de crecimiento rápido','Borrador'),
+  mkd(14, 'YouTube', 'Secrets of the algorithm: lo que YT no te dice','Borrador'),
+];
+
+// Metrics data
+const METRICS = {
+  Instagram:{ followers:48700, growth:+12.4, engagement:6.8, views:312000, bestPost:'Carrusel: 5 errores de engagement' },
+  TikTok:   { followers:92300, growth:+31.2, engagement:9.2, views:1840000, bestPost:'POV: crecí 10k en 30 días' },
+  YouTube:  { followers:21500, growth:+8.7,  engagement:4.1, views:287000, bestPost:'Estrategia completa 2025' },
+  LinkedIn: { followers:14200, growth:+5.3,  engagement:3.6, views:89000,  bestPost:'Lecciones de personal branding' },
+};
+
+// Generate 30-day growth data
+function gen30Days(base, slope, noise) {
+  return Array.from({length:30}, (_,i) => Math.round(base + slope*i + (Math.random()-0.5)*noise));
+}
+const GROWTH30 = {
+  Instagram: gen30Days(44000, 160, 300),
+  TikTok:    gen30Days(80000, 410, 800),
+  YouTube:   gen30Days(19800, 57,  150),
+  LinkedIn:  gen30Days(13500, 24,  80),
+};
+
+/* ═══════════════════════════════════════════════════════════
+   SVG ICONS
+═══════════════════════════════════════════════════════════ */
+const Ico = {
+  Dashboard:  ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+  Calendar:   ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  Ideas:      ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>,
+  Metrics:    ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+  Scripts:    ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>,
+  Posts:      ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>,
+  Plus:       ({size=16,color='#000'})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" width={size} height={size}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  Close:      ({size=18,color='#fff'})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" width={size} height={size}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  ArrowUp:    ({color='#4ADE80',size=14})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" width={size} height={size}><polyline points="18 15 12 9 6 15"/></svg>,
+  ArrowDown:  ({color='#ef4444',size=14})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" width={size} height={size}><polyline points="6 9 12 15 18 9"/></svg>,
+  ChevLeft:   ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="18" height="18"><polyline points="15 18 9 12 15 6"/></svg>,
+  ChevRight:  ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="18" height="18"><polyline points="9 18 15 12 9 6"/></svg>,
+  Zap:        ({size=18})=><svg viewBox="0 0 24 24" fill="#FFD600" stroke="#FFD600" strokeWidth="1" width={size} height={size}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+  Star:       ({color='#FFD600',size=14})=><svg viewBox="0 0 24 24" fill={color} width={size} height={size}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+  Trash:      ({size=14,color='#555'})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" width={size} height={size}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>,
+  Edit:       ({size=14,color='#555'})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" width={size} height={size}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  Bulb:       ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M9 18h6M10 22h4M12 2a7 7 0 017 7c0 2.38-1.19 4.47-3 5.74V17a1 1 0 01-1 1H9a1 1 0 01-1-1v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 017-7z"/></svg>,
+  Wand:       ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M15 4V2m0 2-1 1m1-1 1 1M9 18l6-6M4 20l7-7M20 4l-1 1M12 2l-1 1M6 6l1-1m14 14-7-7m0 0L7 6"/></svg>,
+  Book:       ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>,
+  Copy:       ({size=14,color='#555'})=><svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" width={size} height={size}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>,
+  PlatIco:    ({platform, size=12})=>{
+    const map={Instagram:'IG',TikTok:'TT',YouTube:'YT',LinkedIn:'LI',Blog:'BG'};
+    return <span style={{fontSize:size*.75,fontWeight:800,fontFamily:'DM Mono',color:PC[platform]?.text}}>{map[platform]}</span>;
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════ */
+function fmtNum(n){
+  if(n>=1000000) return (n/1000000).toFixed(1)+'M';
+  if(n>=1000) return (n/1000).toFixed(1)+'K';
+  return n.toString();
+}
+function fmtDate(str){
+  if(!str) return '';
+  const d=new Date(str+'T12:00:00');
+  return d.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});
+}
+function getDaysInMonth(year,month){
+  return new Date(year,month+1,0).getDate();
+}
+function getFirstDayOfMonth(year,month){
+  let d=new Date(year,month,1).getDay();
+  return d===0?6:d-1; // Monday=0
+}
+const MONTHS_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DAYS_ES=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+
+/* ═══════════════════════════════════════════════════════════
+   CHART COMPONENTS
+═══════════════════════════════════════════════════════════ */
+function LineChart({ data, labels, datasets, height=220 }){
+  const ref=useRef();
+  const chartRef=useRef();
+  useEffect(()=>{
+    if(chartRef.current) chartRef.current.destroy();
+    const ctx=ref.current.getContext('2d');
+    chartRef.current=new Chart(ctx,{
+      type:'line',
+      data:{ labels, datasets: datasets.map(ds=>({
+        ...ds,
+        tension:.4,
+        pointRadius:0,
+        pointHoverRadius:5,
+        fill:true,
+      }))},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:datasets.length>1,labels:{color:'#555',font:{family:'Space Grotesk',size:12},boxWidth:12,padding:20}},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#888',bodyColor:'#fff',padding:12,bodyFont:{family:'Space Grotesk'},titleFont:{family:'Space Grotesk'}}},
+        scales:{
+          x:{grid:{color:'#1a1a1a'},ticks:{color:'#444',font:{family:'DM Mono',size:10},maxTicksLimit:7}},
+          y:{grid:{color:'#1a1a1a'},ticks:{color:'#444',font:{family:'DM Mono',size:10},callback:v=>fmtNum(v)}},
+        },
+      }
+    });
+    return ()=>chartRef.current?.destroy();
+  },[data, labels, datasets]);
+  return <canvas ref={ref} style={{height,width:'100%'}}/>;
+}
+
+function BarChart({ labels, datasets, height=220 }){
+  const ref=useRef();
+  const chartRef=useRef();
+  useEffect(()=>{
+    if(chartRef.current) chartRef.current.destroy();
+    const ctx=ref.current.getContext('2d');
+    chartRef.current=new Chart(ctx,{
+      type:'bar',
+      data:{labels, datasets: datasets.map(ds=>({...ds,borderRadius:6,borderSkipped:false}))},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#888',bodyColor:'#fff',padding:12,bodyFont:{family:'Space Grotesk'},titleFont:{family:'Space Grotesk'}}},
+        scales:{
+          x:{grid:{display:false},ticks:{color:'#555',font:{family:'Space Grotesk',size:12}}},
+          y:{grid:{color:'#1a1a1a'},ticks:{color:'#444',font:{family:'DM Mono',size:10},callback:v=>fmtNum(v)}},
+        },
+      }
+    });
+    return ()=>chartRef.current?.destroy();
+  },[labels, datasets]);
+  return <canvas ref={ref} style={{height,width:'100%'}}/>;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   POST FORM MODAL
+═══════════════════════════════════════════════════════════ */
+const EMPTY = {title:'',platform:'Instagram',date:'',status:'Borrador',description:'',image:''};
+function PostModal({post,onSave,onClose,defaultDate}){
+  const [f,setF]=useState(post?{...post}:{...EMPTY,date:defaultDate||''});
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  const isEdit=!!post?.id;
+  function save(e){
+    e.preventDefault();
+    if(!f.title.trim()||!f.date) return;
+    onSave({...f,id:isEdit?f.id:uid++});
+  }
+  return (
+    <div className="modal-bg" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="w-full max-w-md rounded-2xl overflow-hidden anim-scale" style={{background:'#111',border:'1px solid rgba(255,214,0,.2)'}}>
+        <div className="flex items-center justify-between px-6 py-4" style={{borderBottom:'1px solid #1e1e1e'}}>
+          <h2 className="font-bold" style={{color:'#FFD600'}}>{isEdit?'Editar publicación':'Nueva publicación'}</h2>
+          <button onClick={onClose} style={{background:'#1a1a1a',border:'none',borderRadius:8,padding:'6px 8px',cursor:'pointer'}}><Ico.Close size={16} color="#888"/></button>
+        </div>
+        <form onSubmit={save} className="p-6 space-y-4 overflow-y-auto" style={{maxHeight:'75vh'}}>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Título *</label>
+            <input type="text" placeholder="Título del post..." value={f.title} onChange={e=>set('title',e.target.value)} required/>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Plataforma</label>
+              <select value={f.platform} onChange={e=>set('platform',e.target.value)}>
+                {PLATFORMS.map(p=><option key={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Estado</label>
+              <select value={f.status} onChange={e=>set('status',e.target.value)}>
+                {Object.keys(SC).map(s=><option key={s}>{s}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Fecha *</label>
+            <input type="date" value={f.date} onChange={e=>set('date',e.target.value)} required/>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Descripción</label>
+            <textarea value={f.description} onChange={e=>set('description',e.target.value)} rows={3} style={{resize:'none'}} placeholder="Describe el contenido..."/>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>URL imagen</label>
+            <input type="url" placeholder="https://..." value={f.image} onChange={e=>set('image',e.target.value)}/>
+          </div>
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
+            <button type="submit" className="btn-gold flex-1">{isEdit?'Guardar':'Crear post'}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: DASHBOARD
+═══════════════════════════════════════════════════════════ */
+function Dashboard({posts}){
+  const todayStr = dateStr(TODAY);
+  const weekStart = new Date(TODAY); weekStart.setDate(TODAY.getDate()-TODAY.getDay()+1);
+  const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate()+6);
+  const wsStr=dateStr(weekStart), weStr=dateStr(weekEnd);
+
+  const thisWeek = posts.filter(p=>p.date>=wsStr && p.date<=weStr);
+  const published = posts.filter(p=>p.status==='Publicado');
+  const ready = posts.filter(p=>p.status==='Listo');
+  const drafts = posts.filter(p=>p.status==='Borrador');
+  const today = posts.filter(p=>p.date===todayStr);
+
+  const bestPosts = [...published].slice(0,3);
+
+  // 14-day activity
+  const labels14=[], data14=[];
+  for(let i=13;i>=0;i--){
+    const d=new Date(TODAY); d.setDate(TODAY.getDate()-i);
+    const s=dateStr(d);
+    labels14.push(d.toLocaleDateString('es-AR',{day:'2-digit',month:'short'}));
+    data14.push(posts.filter(p=>p.date===s&&p.status==='Publicado').length);
+  }
+
+  const upcoming = posts
+    .filter(p=>p.date>=todayStr)
+    .sort((a,b)=>a.date.localeCompare(b.date))
+    .slice(0,5);
+
+  return (
+    <div className="space-y-6 p-6">
+      <div className="anim-fade-up">
+        <h1 className="text-2xl font-bold">Panel principal</h1>
+        <p className="text-sm mt-1" style={{color:'#444'}}>Hoy es {TODAY.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}</p>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          {label:'Esta semana',val:thisWeek.length,sub:'posts programados',accent:true},
+          {label:'Publicados',val:published.length,sub:'total',},
+          {label:'Listos',val:ready.length,sub:'para publicar'},
+          {label:'Borradores',val:drafts.length,sub:'en progreso'},
+        ].map((s,i)=>(
+          <div key={s.label} className={`card p-4 anim-fade-up delay-${i+1} ${s.accent?'card-gold':''}`}>
+            <div className="font-mono font-bold mb-1" style={{fontSize:'2rem',lineHeight:1,color:s.accent?'#FFD600':'#fff',fontFamily:'DM Mono'}}>{s.val}</div>
+            <div className="font-semibold text-sm">{s.label}</div>
+            <div className="text-xs mt-0.5" style={{color:'#444'}}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Activity chart */}
+        <div className="card p-5 lg:col-span-2 anim-fade-up delay-2">
+          <h3 className="font-semibold mb-4 text-sm" style={{color:'#888',letterSpacing:'.3px',textTransform:'uppercase'}}>Actividad — últimos 14 días</h3>
+          <LineChart
+            labels={labels14}
+            datasets={[{
+              label:'Posts publicados',
+              data:data14,
+              borderColor:'#FFD600',
+              backgroundColor:'rgba(255,214,0,.06)',
+            }]}
+            height={180}
+          />
+        </div>
+
+        {/* Today */}
+        <div className="card p-5 anim-fade-up delay-3">
+          <h3 className="font-semibold mb-4 text-sm" style={{color:'#888',letterSpacing:'.3px',textTransform:'uppercase'}}>Hoy</h3>
+          {today.length===0 ? (
+            <div className="flex flex-col items-center justify-center h-32 space-y-2">
+              <div style={{fontSize:'2rem',opacity:.15}}>◈</div>
+              <p className="text-xs" style={{color:'#444'}}>Sin posts hoy</p>
+            </div>
+          ) : today.map(p=>(
+            <div key={p.id} className="flex items-center gap-3 p-3 rounded-xl mb-2" style={{background:'#181818'}}>
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold" style={{background:PC[p.platform].bg}}>
+                <Ico.PlatIco platform={p.platform} size={14}/>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold truncate">{p.title}</div>
+                <div className="text-xs mt-0.5" style={{color:SC[p.status].text}}>{p.status}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Upcoming */}
+        <div className="card p-5 anim-fade-up delay-4">
+          <h3 className="font-semibold mb-4 text-sm" style={{color:'#888',letterSpacing:'.3px',textTransform:'uppercase'}}>Próximos posts</h3>
+          <div className="space-y-2">
+            {upcoming.map((p,i)=>(
+              <div key={p.id} className="flex items-center gap-3 p-3 rounded-xl" style={{background:'#181818'}}>
+                <div className="w-1 self-stretch rounded-full flex-shrink-0" style={{background:PC[p.platform].accent}}/>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate">{p.title}</div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-xs" style={{color:'#444',fontFamily:'DM Mono'}}>{fmtDate(p.date)}</span>
+                    <span className="pill" style={{background:SC[p.status].bg,color:SC[p.status].text,fontSize:10}}>{p.status}</span>
+                  </div>
+                </div>
+                <div className="pill text-xs" style={{background:PC[p.platform].bg,color:PC[p.platform].text}}>{p.platform}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Best posts */}
+        <div className="card p-5 anim-fade-up delay-5">
+          <h3 className="font-semibold mb-4 text-sm flex items-center gap-2" style={{color:'#888',letterSpacing:'.3px',textTransform:'uppercase'}}>
+            <Ico.Star size={13}/> Mejores publicaciones
+          </h3>
+          <div className="space-y-2">
+            {bestPosts.map((p,i)=>(
+              <div key={p.id} className="flex items-center gap-3 p-3 rounded-xl" style={{background:'#181818'}}>
+                <span className="font-mono font-bold text-sm" style={{color:'#FFD600',minWidth:20}}>#{i+1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate">{p.title}</div>
+                  <div className="text-xs mt-0.5" style={{color:'#444'}}>{p.platform} · {fmtDate(p.date)}</div>
+                </div>
+              </div>
+            ))}
+            {bestPosts.length===0&&<p className="text-xs text-center py-8" style={{color:'#444'}}>Todavía no hay posts publicados</p>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: CALENDAR
+═══════════════════════════════════════════════════════════ */
+function CalendarView({posts,setPosts}){
+  const [year,setYear]=useState(YYYY);
+  const [month,setMonth]=useState(MM);
+  const [selected,setSelected]=useState(null);
+  const [showPost,setShowPost]=useState(null);
+  const [editPost,setEditPost]=useState(null);
+
+  const firstDay=getFirstDayOfMonth(year,month);
+  const daysInMonth=getDaysInMonth(year,month);
+  const prevDays=getDaysInMonth(year,month===0?11:month-1);
+  const todayStr=dateStr(TODAY);
+
+  function postsByDay(day){
+    const ds=`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    return posts.filter(p=>p.date===ds);
+  }
+
+  function prevMonth(){ if(month===0){setMonth(11);setYear(y=>y-1)}else setMonth(m=>m-1); setSelected(null); }
+  function nextMonth(){ if(month===11){setMonth(0);setYear(y=>y+1)}else setMonth(m=>m+1); setSelected(null); }
+
+  function dayStr(day){ return `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`; }
+
+  const selectedPosts = selected ? postsByDay(selected) : [];
+
+  function savePost(p){
+    setPosts(prev=>prev.find(x=>x.id===p.id)?prev.map(x=>x.id===p.id?p:x):[...prev,p]);
+    setEditPost(null);
+    setShowPost(false);
+  }
+  function deletePost(id){ setPosts(prev=>prev.filter(x=>x.id!==id)); }
+
+  // Build grid cells
+  const cells=[];
+  for(let i=0;i<firstDay;i++) cells.push({day:prevDays-firstDay+i+1,current:false});
+  for(let d=1;d<=daysInMonth;d++) cells.push({day:d,current:true});
+  const remaining=42-cells.length;
+  for(let i=1;i<=remaining;i++) cells.push({day:i,current:false});
+
+  return (
+    <div className="flex h-full" style={{minHeight:'calc(100vh - 60px)'}}>
+      <div className="flex-1 p-4 sm:p-6 overflow-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6 anim-fade-up">
+          <div>
+            <h1 className="text-2xl font-bold">{MONTHS_ES[month]} {year}</h1>
+            <p className="text-xs mt-0.5" style={{color:'#444'}}>Haz clic en un día para ver o crear posts</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={prevMonth} className="btn-ghost p-2" style={{padding:'8px 10px'}}><Ico.ChevLeft/></button>
+            <button onClick={()=>{setYear(YYYY);setMonth(MM)}} className="btn-ghost text-xs px-3 py-2">Hoy</button>
+            <button onClick={nextMonth} className="btn-ghost p-2" style={{padding:'8px 10px'}}><Ico.ChevRight/></button>
+          </div>
+        </div>
+
+        {/* Day headers */}
+        <div className="grid grid-cols-7 gap-1.5 mb-1.5">
+          {DAYS_ES.map(d=>(
+            <div key={d} className="text-center text-xs font-semibold py-2" style={{color:'#444',letterSpacing:'.5px'}}>{d}</div>
+          ))}
+        </div>
+
+        {/* Grid */}
+        <div className="grid grid-cols-7 gap-1.5">
+          {cells.map((c,i)=>{
+            const ps=c.current?postsByDay(c.day):[];
+            const ds=c.current?dayStr(c.day):'';
+            const isToday=ds===todayStr;
+            const isSel=c.current&&selected===c.day;
+            return (
+              <div
+                key={i}
+                onClick={()=>{if(c.current){setSelected(c.day);setShowPost(true);}}}
+                className={`cal-day ${!c.current?'other-month':''} ${isToday?'today':''} ${isSel?'selected':''} ${ps.length>0&&c.current?'has-posts':''}`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold" style={{
+                    color: isToday?'#FFD600': c.current?'#666':'#2a2a2a',
+                    background: isToday?'rgba(255,214,0,.15)':'transparent',
+                    borderRadius:4, padding:'1px 5px',
+                  }}>{c.day}</span>
+                  {ps.length>0&&<span className="text-xs font-mono" style={{color:'#FFD600',fontSize:10}}>{ps.length}</span>}
+                </div>
+                <div className="space-y-0.5">
+                  {ps.slice(0,2).map(p=>(
+                    <div key={p.id} className="rounded px-1 py-0.5 truncate" style={{background:PC[p.platform].bg,fontSize:9,color:PC[p.platform].text,fontWeight:600}}>
+                      {p.platform.slice(0,2).toUpperCase()} · {p.title.slice(0,12)}
+                    </div>
+                  ))}
+                  {ps.length>2&&<div className="text-xs" style={{color:'#444',fontSize:9}}>+{ps.length-2} más</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Side panel */}
+      {showPost && selected && (
+        <div className="anim-slide-right" style={{width:320,borderLeft:'1px solid #1e1e1e',background:'#0d0d0d',padding:'24px 20px',overflowY:'auto',flexShrink:0}}>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <div className="font-bold">{String(selected).padStart(2,'0')} {MONTHS_ES[month]}</div>
+              <div className="text-xs" style={{color:'#444'}}>{selectedPosts.length} post{selectedPosts.length!==1?'s':''}</div>
+            </div>
+            <button onClick={()=>setShowPost(false)} style={{background:'#1a1a1a',border:'none',borderRadius:8,padding:'6px 8px',cursor:'pointer',color:'#888'}}><Ico.Close size={16}/></button>
+          </div>
+
+          <button onClick={()=>setEditPost({new:true})} className="btn-gold w-full mb-4" style={{borderRadius:10}}>
+            + Nuevo post este día
+          </button>
+
+          {selectedPosts.length===0 ? (
+            <div className="text-center py-10" style={{color:'#333'}}>
+              <div style={{fontSize:'2rem'}}>◈</div>
+              <p className="text-xs mt-2">Sin contenido este día</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {selectedPosts.map(p=>(
+                <div key={p.id} className="card p-3 rounded-xl">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold leading-snug">{p.title}</div>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <span className="pill" style={{background:PC[p.platform].bg,color:PC[p.platform].text,fontSize:10}}>{p.platform}</span>
+                        <span className="pill" style={{background:SC[p.status].bg,color:SC[p.status].text,fontSize:10}}>{p.status}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={()=>setEditPost(p)} className="btn-ghost flex-1 text-xs py-1.5 px-3">Editar</button>
+                    <button onClick={()=>deletePost(p.id)} className="btn-ghost px-3 py-1.5" style={{color:'#ef4444',borderColor:'#ef444422'}}><Ico.Trash size={13} color="#ef4444"/></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {editPost && (
+        <PostModal
+          post={editPost.new?null:editPost}
+          defaultDate={editPost.new?dayStr(selected):''}
+          onSave={savePost}
+          onClose={()=>setEditPost(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: IDEAS
+═══════════════════════════════════════════════════════════ */
+const INIT_IDEAS = [
+  {id:1,text:'Hacer un "day in the life" completo de mi rutina de creación de contenido',platform:'YouTube',tag:'Video largo',date:'2025-06-01'},
+  {id:2,text:'Carrusel sobre los 10 libros de marketing que cambiaron mi forma de pensar',platform:'Instagram',tag:'Carrusel',date:'2025-06-02'},
+  {id:3,text:'Serie de TikToks: "Lo que nadie te dice sobre ser creador de contenido"',platform:'TikTok',tag:'Serie',date:'2025-06-03'},
+  {id:4,text:'Post reflexivo en LinkedIn sobre el burnout del creador y cómo lo superé',platform:'LinkedIn',tag:'Reflexión',date:'2025-06-04'},
+  {id:5,text:'Tutorial completo: cómo uso Notion para organizar todo mi contenido',platform:'Blog',tag:'Tutorial',date:'2025-06-05'},
+];
+let ideaUid=10;
+
+function IdeasView(){
+  const [ideas,setIdeas]=useState(INIT_IDEAS);
+  const [text,setText]=useState('');
+  const [platform,setPlatform]=useState('Instagram');
+  const [tag,setTag]=useState('');
+  const [filter,setFilter]=useState('Todas');
+
+  function addIdea(){
+    if(!text.trim()) return;
+    setIdeas(p=>[{id:ideaUid++,text:text.trim(),platform,tag:tag.trim()||'Idea',date:dateStr(TODAY)},...p]);
+    setText('');setTag('');
+  }
+
+  const filtered = filter==='Todas'?ideas:ideas.filter(i=>i.platform===filter);
+
+  return (
+    <div className="p-6 space-y-6 max-w-3xl">
+      <div className="anim-fade-up">
+        <h1 className="text-2xl font-bold">Ideas de contenido</h1>
+        <p className="text-sm mt-1" style={{color:'#444'}}>Capturá tus ideas rápido antes de que se vayan</p>
+      </div>
+
+      {/* Quick capture */}
+      <div className="card p-5 anim-fade-up delay-1" style={{borderColor:'rgba(255,214,0,.2)'}}>
+        <div className="flex items-center gap-2 mb-3">
+          <Ico.Bulb/>
+          <span className="font-semibold text-sm" style={{color:'#FFD600'}}>Capturar idea rápida</span>
+        </div>
+        <textarea
+          value={text}
+          onChange={e=>setText(e.target.value)}
+          placeholder="¿Cuál es tu idea? Describila en una oración..."
+          rows={3} style={{resize:'none',marginBottom:12}}
+          onKeyDown={e=>{if(e.key==='Enter'&&e.metaKey)addIdea();}}
+        />
+        <div className="flex gap-3 items-end">
+          <div className="flex-1">
+            <label className="block text-xs font-semibold mb-1" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Plataforma</label>
+            <select value={platform} onChange={e=>setPlatform(e.target.value)}>
+              {PLATFORMS.map(p=><option key={p}>{p}</option>)}
+            </select>
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-semibold mb-1" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Etiqueta</label>
+            <input type="text" placeholder="Reel, Serie, Tutorial..." value={tag} onChange={e=>setTag(e.target.value)}/>
+          </div>
+          <button onClick={addIdea} className="btn-gold" style={{whiteSpace:'nowrap'}}>+ Guardar</button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-2 flex-wrap anim-fade-up delay-2">
+        {['Todas',...PLATFORMS].map(f=>(
+          <button key={f} onClick={()=>setFilter(f)}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+            style={{background:f===filter?'#FFD600':'#111',color:f===filter?'#080808':'#555',border:f===filter?'1px solid #FFD600':'1px solid #222'}}>
+            {f}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        {filtered.map((idea,i)=>(
+          <div key={idea.id} className={`card p-4 flex gap-4 items-start anim-fade-up delay-${Math.min(i+1,8)}`}>
+            <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center" style={{background:PC[idea.platform].bg}}>
+              <Ico.PlatIco platform={idea.platform} size={16}/>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm leading-relaxed">{idea.text}</p>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="pill" style={{background:PC[idea.platform].bg,color:PC[idea.platform].text,fontSize:10}}>{idea.platform}</span>
+                <span className="pill" style={{background:'#1a1a1a',color:'#555',fontSize:10}}>{idea.tag}</span>
+                <span className="text-xs" style={{color:'#333',fontFamily:'DM Mono'}}>{fmtDate(idea.date)}</span>
+              </div>
+            </div>
+            <button onClick={()=>setIdeas(p=>p.filter(x=>x.id!==idea.id))}
+              style={{background:'transparent',border:'none',cursor:'pointer',padding:4,color:'#333',transition:'color .15s'}}
+              onMouseEnter={e=>e.currentTarget.style.color='#ef4444'}
+              onMouseLeave={e=>e.currentTarget.style.color='#333'}>
+              <Ico.Trash size={14} color="currentColor"/>
+            </button>
+          </div>
+        ))}
+        {filtered.length===0&&(
+          <div className="text-center py-16" style={{color:'#333'}}>
+            <div style={{fontSize:'2.5rem',opacity:.3}}>◈</div>
+            <p className="text-sm mt-2">No hay ideas en esta categoría</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: METRICS
+═══════════════════════════════════════════════════════════ */
+function MetricsView(){
+  const [activePlat,setActivePlat]=useState('Instagram');
+  const [mounted,setMounted]=useState(false);
+  useEffect(()=>{ setTimeout(()=>setMounted(true),100); },[]);
+
+  const m=METRICS[activePlat];
+  const totalFollowers=Object.values(METRICS).reduce((s,x)=>s+x.followers,0);
+  const totalViews=Object.values(METRICS).reduce((s,x)=>s+x.views,0);
+
+  // Line chart labels (30 days)
+  const labels30=Array.from({length:30},(_,i)=>{
+    const d=new Date(TODAY); d.setDate(TODAY.getDate()-29+i);
+    return i%5===0?d.toLocaleDateString('es-AR',{day:'2-digit',month:'short'}):'';
+  });
+
+  // Bar chart
+  const barLabels=Object.keys(METRICS).filter(p=>p!=='Blog');
+  const barData=barLabels.map(p=>METRICS[p].followers);
+  const barColors=barLabels.map(p=>PC[p].accent);
+
+  function AnimNumber({value,prefix='',suffix=''}){
+    const [display,setDisplay]=useState(0);
+    useEffect(()=>{
+      if(!mounted){setDisplay(value);return;}
+      let start=0;const end=value;const dur=1200;const step=20;
+      const inc=end/(dur/step);
+      const t=setInterval(()=>{ start+=inc; if(start>=end){setDisplay(end);clearInterval(t);}else setDisplay(Math.round(start)); },step);
+      return ()=>clearInterval(t);
+    },[value,mounted]);
+    return <span>{prefix}{fmtNum(display)}{suffix}</span>;
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="anim-fade-up">
+        <h1 className="text-2xl font-bold">Métricas</h1>
+        <p className="text-sm mt-1" style={{color:'#444'}}>Rendimiento de tus redes sociales</p>
+      </div>
+
+      {/* Big totals */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          {label:'Seguidores totales',val:totalFollowers,up:true,pct:'+14.2%',icon:'👥'},
+          {label:'Interacción promedio',val:null,raw:'6.8%',up:true,pct:'+1.2%',icon:'💬'},
+          {label:'Visualizaciones del mes',val:totalViews,up:true,pct:'+28.4%',icon:'👁'},
+          {label:'Mejor post esta semana',val:null,raw:'TikTok',up:true,pct:'+31.2%',icon:'🏆'},
+        ].map((s,i)=>(
+          <div key={s.label} className={`card card-gold p-5 anim-fade-up delay-${i+1}`} style={{borderColor:'rgba(255,214,0,.25)'}}>
+            <div className="text-2xl mb-3">{s.icon}</div>
+            <div className="metric-number mb-2">
+              {s.val!=null ? <AnimNumber value={s.val}/> : s.raw}
+            </div>
+            <div className="text-xs font-semibold mb-2" style={{color:'#666',letterSpacing:'.3px'}}>{s.label}</div>
+            <div className="flex items-center gap-1.5">
+              {s.up?<Ico.ArrowUp/>:<Ico.ArrowDown/>}
+              <span className="text-xs font-semibold font-mono" style={{color:s.up?'#4ADE80':'#ef4444'}}>{s.pct}</span>
+              <span className="text-xs" style={{color:'#444'}}>vs mes ant.</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Platform selector + metrics */}
+      <div className="flex gap-2 flex-wrap anim-fade-up delay-3">
+        {Object.keys(METRICS).map(p=>(
+          <button key={p} onClick={()=>setActivePlat(p)}
+            className="px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+            style={{
+              background:p===activePlat?PC[p].accent:'#111',
+              color:p===activePlat?'#fff':PC[p].text,
+              border:`1px solid ${p===activePlat?PC[p].accent:PC[p].accent+'33'}`,
+            }}>
+            {p}
+          </button>
+        ))}
+      </div>
+
+      {/* Platform detail cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 anim-fade-up delay-4">
+        {[
+          {label:'Seguidores',val:m.followers,up:m.growth>0,pct:(m.growth>0?'+':'')+m.growth+'%'},
+          {label:'Engagement',val:null,raw:m.engagement+'%',up:true,pct:'+0.4%'},
+          {label:'Views este mes',val:m.views,up:true,pct:'+18%'},
+          {label:'Mejor post',val:null,raw:m.bestPost.slice(0,16)+'…',up:true,pct:'Top 1'},
+        ].map((s,i)=>(
+          <div key={s.label} className="card p-4" style={{borderColor:PC[activePlat].accent+'22'}}>
+            <div className="text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.4px',textTransform:'uppercase'}}>{s.label}</div>
+            <div className="font-bold mb-2" style={{fontSize:'1.6rem',fontFamily:'DM Mono',color:PC[activePlat].text,lineHeight:1}}>
+              {s.val!=null?fmtNum(s.val):s.raw}
+            </div>
+            <div className="flex items-center gap-1">
+              {s.up?<Ico.ArrowUp size={12}/>:<Ico.ArrowDown size={12}/>}
+              <span className="text-xs font-mono" style={{color:s.up?'#4ADE80':'#ef4444'}}>{s.pct}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Line chart */}
+        <div className="card p-5 anim-fade-up delay-5">
+          <h3 className="font-semibold mb-1 text-sm">{activePlat} — crecimiento 30 días</h3>
+          <p className="text-xs mb-4" style={{color:'#444'}}>Evolución de seguidores</p>
+          <LineChart
+            labels={labels30}
+            datasets={[{
+              label:'Seguidores',
+              data:GROWTH30[activePlat]||[],
+              borderColor:PC[activePlat].accent,
+              backgroundColor:PC[activePlat].accent+'18',
+            }]}
+            height={220}
+          />
+        </div>
+
+        {/* Bar chart */}
+        <div className="card p-5 anim-fade-up delay-6">
+          <h3 className="font-semibold mb-1 text-sm">Comparación por plataforma</h3>
+          <p className="text-xs mb-4" style={{color:'#444'}}>Seguidores totales</p>
+          <BarChart
+            labels={barLabels}
+            datasets={[{
+              label:'Seguidores',
+              data:barData,
+              backgroundColor:barColors.map(c=>c+'cc'),
+              borderColor:barColors,
+              borderWidth:1,
+            }]}
+            height={220}
+          />
+        </div>
+      </div>
+
+      {/* Engagement comparison */}
+      <div className="card p-5 anim-fade-up delay-7">
+        <h3 className="font-semibold mb-4 text-sm">Engagement por plataforma</h3>
+        <div className="space-y-3">
+          {Object.entries(METRICS).filter(([p])=>p!=='Blog').map(([p,d])=>(
+            <div key={p} className="flex items-center gap-4">
+              <div className="w-24 text-xs font-semibold" style={{color:PC[p].text}}>{p}</div>
+              <div className="flex-1 h-2 rounded-full overflow-hidden" style={{background:'#1a1a1a'}}>
+                <div className="h-full rounded-full transition-all duration-1000"
+                  style={{width:mounted?`${(d.engagement/10)*100}%`:'0%',background:PC[p].accent}}/>
+              </div>
+              <div className="w-12 text-right text-xs font-mono font-semibold" style={{color:PC[p].text}}>{d.engagement}%</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: POSTS
+═══════════════════════════════════════════════════════════ */
+function PostsView({posts,setPosts}){
+  const [filter,setFilter]=useState('Todos');
+  const [search,setSearch]=useState('');
+  const [view,setView]=useState('grid');
+  const [modal,setModal]=useState(null);
+  const [showModal,setShowModal]=useState(false);
+
+  const filtered=useMemo(()=>{
+    let p=posts;
+    if(filter!=='Todos') p=p.filter(x=>x.platform===filter);
+    if(search.trim()) p=p.filter(x=>x.title.toLowerCase().includes(search.toLowerCase()));
+    return p.sort((a,b)=>a.date.localeCompare(b.date));
+  },[posts,filter,search]);
+
+  function save(p){ setPosts(prev=>prev.find(x=>x.id===p.id)?prev.map(x=>x.id===p.id?p:x):[...prev,p]); setShowModal(false); setModal(null); }
+  function del(id){ setPosts(prev=>prev.filter(x=>x.id!==id)); }
+
+  return (
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between anim-fade-up">
+        <div>
+          <h1 className="text-2xl font-bold">Publicaciones</h1>
+          <p className="text-sm mt-1" style={{color:'#444'}}>{posts.length} posts en total</p>
+        </div>
+        <button onClick={()=>{setModal(null);setShowModal(true);}} className="btn-gold flex items-center gap-2">
+          <Ico.Plus size={15} color="#000"/> Nuevo post
+        </button>
+      </div>
+
+      <div className="flex gap-2 flex-wrap anim-fade-up delay-1">
+        {['Todos',...PLATFORMS].map(f=>(
+          <button key={f} onClick={()=>setFilter(f)}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+            style={{background:f===filter?'#FFD600':'#111',color:f===filter?'#080808':'#555',border:f===filter?'1px solid #FFD600':'1px solid #222'}}>
+            {f}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex gap-3 anim-fade-up delay-2">
+        <div className="flex-1 relative">
+          <input type="text" placeholder="Buscar posts..." value={search} onChange={e=>setSearch(e.target.value)} style={{paddingLeft:36}}/>
+          <svg style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',pointerEvents:'none'}} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#444" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <div className="flex gap-1 p-1 rounded-xl" style={{background:'#111',border:'1px solid #1e1e1e'}}>
+          {['grid','list'].map(m=>(
+            <button key={m} onClick={()=>setView(m)} className="p-2 rounded-lg transition-all" style={{background:view===m?'#FFD600':'transparent'}}>
+              {m==='grid'
+                ?<svg viewBox="0 0 24 24" fill="none" stroke={view==='grid'?'#000':'#555'} strokeWidth="2" width="16" height="16"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                :<svg viewBox="0 0 24 24" fill="none" stroke={view==='list'?'#000':'#555'} strokeWidth="2" width="16" height="16"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {view==='grid' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filtered.map((p,i)=>(
+            <div key={p.id} className={`card overflow-hidden anim-fade-up delay-${Math.min(i%8+1,8)}`}>
+              <div className="relative h-32 flex items-center justify-center" style={{background:PC[p.platform].bg}}>
+                {p.image?<img src={p.image} alt="" className="w-full h-full object-cover"/>
+                  :<span style={{fontSize:'2rem',opacity:.2}}><Ico.PlatIco platform={p.platform} size={32}/></span>}
+                <div className="absolute top-2 left-2">
+                  <span className="pill" style={{background:PC[p.platform].bg,color:PC[p.platform].text,border:`1px solid ${PC[p.platform].accent}33`,fontSize:10}}>{p.platform}</span>
+                </div>
+                <div className="absolute top-2 right-2">
+                  <span className="pill" style={{background:SC[p.status].bg,color:SC[p.status].text,fontSize:10}}>
+                    <span style={{width:4,height:4,borderRadius:'50%',background:SC[p.status].dot,display:'inline-block'}}/>
+                    {p.status}
+                  </span>
+                </div>
+              </div>
+              <div className="p-4">
+                <p className="text-sm font-semibold leading-snug mb-2 line-clamp-2">{p.title}</p>
+                <p className="text-xs mb-3" style={{color:'#444',fontFamily:'DM Mono'}}>{fmtDate(p.date)}</p>
+                <div className="flex gap-2">
+                  <button onClick={()=>{setModal(p);setShowModal(true);}} className="btn-ghost flex-1 text-xs py-2">Editar</button>
+                  <button onClick={()=>del(p.id)} className="btn-ghost px-3 py-2" style={{borderColor:'#ef444422'}}
+                    onMouseEnter={e=>{e.currentTarget.style.borderColor='#ef4444';e.currentTarget.style.color='#ef4444';}}
+                    onMouseLeave={e=>{e.currentTarget.style.borderColor='#ef444422';e.currentTarget.style.color='';}}><Ico.Trash size={13}/></button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filtered.map((p,i)=>(
+            <div key={p.id} className={`card p-4 flex items-center gap-4 anim-fade-up delay-${Math.min(i%8+1,8)}`}>
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:PC[p.platform].bg}}>
+                <Ico.PlatIco platform={p.platform} size={18}/>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold truncate">{p.title}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="pill" style={{background:PC[p.platform].bg,color:PC[p.platform].text,fontSize:10}}>{p.platform}</span>
+                  <span className="pill" style={{background:SC[p.status].bg,color:SC[p.status].text,fontSize:10}}>{p.status}</span>
+                  <span className="text-xs" style={{color:'#444',fontFamily:'DM Mono'}}>{fmtDate(p.date)}</span>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={()=>{setModal(p);setShowModal(true);}} className="btn-ghost p-2"><Ico.Edit size={14}/></button>
+                <button onClick={()=>del(p.id)} className="btn-ghost p-2"
+                  onMouseEnter={e=>{e.currentTarget.style.borderColor='#ef4444';}}
+                  onMouseLeave={e=>{e.currentTarget.style.borderColor='#2a2a2a';}}><Ico.Trash size={14}/></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showModal&&<PostModal post={modal} onSave={save} onClose={()=>{setShowModal(false);setModal(null);}}/>}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: SCRIPTS (AI Script Creator)
+═══════════════════════════════════════════════════════════ */
+const SCRIPT_TEMPLATES = {
+  reel: {
+    label: 'Reel corto',
+    duration: '15–30 segundos',
+    hook_patterns: [
+      'POV: estás a punto de descubrir algo que cambiará todo lo que sabes sobre {tema}.',
+      '¿Sabías que el 90% de la gente falla en {tema} por este motivo?',
+      'Esto que te voy a mostrar sobre {tema} me tomó 3 años aprender. A vos te va a tomar 30 segundos.',
+    ],
+    structure: ['Gancho impactante (3 seg)', 'Punto clave #1 (7 seg)', 'Punto clave #2 (7 seg)', 'CTA rápido (3 seg)'],
+  },
+  largo: {
+    label: 'Video largo',
+    duration: '8–15 minutos',
+    hook_patterns: [
+      'En este video te voy a mostrar exactamente cómo dominar {tema} desde cero, incluso si nunca lo intentaste.',
+      'Hoy vamos a hablar de algo que muy pocos creadores de contenido se atreven a decir sobre {tema}.',
+      'Después de años trabajando con {tema}, finalmente encontré el sistema que realmente funciona.',
+    ],
+    structure: ['Gancho + promesa (30 seg)', 'Por qué esto importa (1 min)', 'Punto 1 + ejemplo (2 min)', 'Punto 2 + ejemplo (2 min)', 'Punto 3 + ejemplo (2 min)', 'Resumen y CTA (1 min)'],
+  },
+  historia: {
+    label: 'Historia / Story',
+    duration: '5–15 segundos por slide',
+    hook_patterns: [
+      '¿Te pasa esto con {tema}? Mirá lo que descubrí...',
+      'Mi truco favorito para {tema} 👇',
+      'Nadie habla de esto sobre {tema}...',
+    ],
+    structure: ['Slide 1: pregunta o dato (5 seg)', 'Slide 2: contexto (7 seg)', 'Slide 3: solución (7 seg)', 'Slide 4: CTA con sticker'],
+  },
+};
+
+const TONES = ['profesional pero cercano','motivacional','educativo','entretenido','provocador'];
+const AUDIENCES = ['emprendedores','creadores de contenido','profesionales de marketing','jóvenes 18–25','comunidad general'];
+
+function generateScript(topic, platform, format, tone, audience, keyPoints) {
+  const tpl = SCRIPT_TEMPLATES[format];
+  const hook = tpl.hook_patterns[Math.floor(Math.random()*tpl.hook_patterns.length)].replace('{tema}', topic.toLowerCase());
+  const points = keyPoints.split('\n').filter(Boolean).slice(0,4);
+
+  const platformNotes = {
+    Instagram: 'Usá textos superpuestos con contraste alto. Primeros 3 segundos son todo.',
+    TikTok: 'El movimiento de cámara y el audio trending son clave. Mantené el ritmo.',
+    YouTube: 'Los primeros 30 segundos deciden si se quedan. Prometé el valor desde el arranque.',
+    LinkedIn: 'El tono más reflexivo genera más saves. Apostá por insights únicos.',
+    Blog: 'Los headings claros y las listas son esenciales para el tiempo de lectura.',
+  };
+
+  const script = {
+    title: `Guión: ${topic}`,
+    platform,
+    format: tpl.label,
+    duration: tpl.duration,
+    tone,
+    audience,
+    created: dateStr(TODAY),
+    sections: [
+      {
+        title: '🎣 Gancho inicial',
+        type: 'hook',
+        content: hook,
+        note: `Decilo mirando directo a cámara. Sin intro, sin "hola qué tal". Empezás con esto.`,
+      },
+      {
+        title: '📌 Contexto y promesa',
+        type: 'context',
+        content: `Hoy te voy a hablar de ${topic}. Y no el típico contenido que encontrás en cualquier lado — esto es lo que realmente importa, lo que yo aprendí en el camino y que nadie te dice. Si te quedás hasta el final, vas a tener una estrategia clara para empezar hoy.`,
+        note: `Breve, directo. No más de 20 segundos en video corto.`,
+      },
+      ...( points.length > 0 ? points.map((pt, i) => ({
+        title: `💡 Punto ${i+1}: ${pt}`,
+        type: 'point',
+        content: `Sobre ${pt}: esto es fundamental porque define cómo tu audiencia percibe tu contenido sobre ${topic}. Lo que funcionó para mí fue enfocarlo desde el ángulo del problema que resuelve, no del proceso. La gente no quiere saber cómo funciona — quiere saber qué gana.`,
+        note: `Apoyate con un ejemplo real o captura de pantalla.`,
+      })) : [
+        {
+          title: `💡 Punto 1: Por qué ${topic} importa ahora`,
+          type: 'point',
+          content: `El momento para dominar ${topic} es este. El algoritmo favorece a quien lo hace bien, y la mayoría todavía lo está haciendo mal. Te lo muestro con un ejemplo concreto.`,
+          note: `Mostrá datos o una historia personal aquí.`,
+        },
+        {
+          title: `💡 Punto 2: El error que todos cometen`,
+          type: 'point',
+          content: `El error más grande que veo en ${topic} es intentar hacerlo todo perfecto antes de publicar. La perfección es el enemigo del progreso. Lo que importa es la consistencia y la autenticidad.`,
+          note: `Podés usar antes/después para visualizarlo.`,
+        },
+        {
+          title: `💡 Punto 3: La estrategia que funciona`,
+          type: 'point',
+          content: `Después de probar muchas cosas con ${topic}, esto es lo que realmente mueve la aguja: enfocarse en un solo formato, dominarlo, y escalar desde ahí. Simple, pero poderoso.`,
+          note: `Si tenés métricas propias, usálas acá.`,
+        },
+      ]),
+      {
+        title: '🔥 Cierre y llamada a la acción',
+        type: 'cta',
+        content: `Eso es todo sobre ${topic}. Si esto te sirvió, guardá este video porque vas a querer volver a verlo. Y contame en los comentarios: ¿cuál de estos puntos vas a aplicar primero? Te leo a todos. Nos vemos en el próximo.`,
+        note: `Pedí una acción específica. No "sígueme" — dales algo que hacer ahora mismo.`,
+      },
+    ],
+    platformNote: platformNotes[platform] || '',
+    structure: tpl.structure,
+  };
+  return script;
+}
+
+let scriptUid = 1;
+
+function ScriptsView(){
+  const [tab,setTab]=useState('crear');
+  const [topic,setTopic]=useState('');
+  const [platform,setPlatform]=useState('Instagram');
+  const [format,setFormat]=useState('reel');
+  const [tone,setTone]=useState(TONES[0]);
+  const [audience,setAudience]=useState(AUDIENCES[0]);
+  const [keyPoints,setKeyPoints]=useState('');
+  const [generating,setGenerating]=useState(false);
+  const [currentScript,setCurrentScript]=useState(null);
+  const [library,setLibrary]=useState([]);
+  const [viewScript,setViewScript]=useState(null);
+  const [typingIdx,setTypingIdx]=useState(0);
+  const [typed,setTyped]=useState('');
+
+  function generate(){
+    if(!topic.trim()) return;
+    setGenerating(true);
+    setTab('resultado');
+    setCurrentScript(null);
+    setTypingIdx(0);
+    setTyped('');
+    setTimeout(()=>{
+      const s=generateScript(topic,platform,format,tone,audience,keyPoints);
+      s.id=scriptUid++;
+      setCurrentScript(s);
+      setGenerating(false);
+    }, 1800);
+  }
+
+  function saveToLibrary(){
+    if(!currentScript) return;
+    setLibrary(l=>[currentScript,...l.filter(s=>s.id!==currentScript.id)]);
+    setTab('biblioteca');
+  }
+
+  // Section colors
+  const sectionColors = { hook:'#FFD600', context:'#4DA6FF', point:'#4ADE80', cta:'#FF6B9D' };
+
+  function ScriptSection({section, delay}){
+    return (
+      <div className={`card p-5 anim-fade-up delay-${delay}`} style={{borderColor:sectionColors[section.type]+'33'}}>
+        <div className="flex items-center gap-2 mb-3">
+          <div className="w-1.5 h-5 rounded-full" style={{background:sectionColors[section.type]}}/>
+          <h4 className="font-bold text-sm">{section.title}</h4>
+        </div>
+        <p className="text-sm leading-relaxed mb-3" style={{color:'#ccc'}}>{section.content}</p>
+        <div className="px-3 py-2 rounded-lg text-xs" style={{background:'rgba(255,214,0,.06)',color:'#888',borderLeft:'2px solid #FFD60033'}}>
+          🎬 Nota de dirección: {section.note}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6 max-w-4xl">
+      <div className="anim-fade-up">
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <Ico.Wand/> Creador de guiones
+          <span className="pill text-xs ml-2" style={{background:'rgba(255,214,0,.12)',color:'#FFD600'}}>IA</span>
+        </h1>
+        <p className="text-sm mt-1" style={{color:'#444'}}>Generá guiones completos y profesionales en segundos</p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 p-1 rounded-xl anim-fade-up delay-1" style={{background:'#111',border:'1px solid #1e1e1e',display:'inline-flex'}}>
+        {[{id:'crear',label:'✍️ Crear'},
+          {id:'resultado',label:'📄 Guión'},
+          {id:'biblioteca',label:`📚 Biblioteca${library.length?` (${library.length})`:''}`}
+        ].map(t=>(
+          <button key={t.id} onClick={()=>setTab(t.id)}
+            className="px-4 py-2 rounded-lg text-sm font-semibold transition-all"
+            style={{background:t.id===tab?'#FFD600':'transparent',color:t.id===tab?'#080808':'#555'}}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* CREATE TAB */}
+      {tab==='crear'&&(
+        <div className="space-y-4 anim-fade-up delay-2">
+          <div className="card p-6" style={{borderColor:'rgba(255,214,0,.2)'}}>
+            <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Tema del video *</label>
+            <input type="text" placeholder="Ej: cómo hacer crecer tu cuenta de Instagram desde cero..."
+              value={topic} onChange={e=>setTopic(e.target.value)}
+              style={{fontSize:16,padding:'14px 16px'}}
+              onKeyDown={e=>e.key==='Enter'&&generate()}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="card p-4">
+              <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Plataforma</label>
+              <select value={platform} onChange={e=>setPlatform(e.target.value)}>
+                {PLATFORMS.map(p=><option key={p}>{p}</option>)}
+              </select>
+            </div>
+            <div className="card p-4">
+              <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Formato</label>
+              <select value={format} onChange={e=>setFormat(e.target.value)}>
+                <option value="reel">Reel corto</option>
+                <option value="largo">Video largo</option>
+                <option value="historia">Historia / Story</option>
+              </select>
+            </div>
+            <div className="card p-4">
+              <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Tono</label>
+              <select value={tone} onChange={e=>setTone(e.target.value)}>
+                {TONES.map(t=><option key={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="card p-4">
+            <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Audiencia objetivo</label>
+            <select value={audience} onChange={e=>setAudience(e.target.value)}>
+              {AUDIENCES.map(a=><option key={a}>{a}</option>)}
+            </select>
+          </div>
+
+          <div className="card p-4">
+            <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Puntos clave a desarrollar (uno por línea, opcional)</label>
+            <textarea value={keyPoints} onChange={e=>setKeyPoints(e.target.value)}
+              placeholder={"La importancia del gancho\nCómo estructurar el contenido\nErrores comunes a evitar"}
+              rows={4} style={{resize:'none'}}/>
+          </div>
+
+          <button onClick={generate} className="btn-gold w-full py-4 text-base" disabled={!topic.trim()} style={{opacity:topic.trim()?1:.4}}>
+            ✨ Generar guión con IA
+          </button>
+        </div>
+      )}
+
+      {/* RESULT TAB */}
+      {tab==='resultado'&&(
+        <div className="space-y-4">
+          {generating ? (
+            <div className="flex flex-col items-center justify-center py-24 space-y-4">
+              <div className="flex gap-2">
+                {[0,1,2].map(i=>(
+                  <div key={i} className="w-2 h-2 rounded-full" style={{background:'#FFD600',animation:`pulse 1s ${i*.2}s infinite`}}/>
+                ))}
+              </div>
+              <p className="text-sm" style={{color:'#555'}}>Generando tu guión personalizado...</p>
+            </div>
+          ) : currentScript ? (
+            <div className="space-y-4 anim-fade-up">
+              {/* Header */}
+              <div className="card card-gold p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="font-bold text-lg leading-snug">{currentScript.title}</h2>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      <span className="pill" style={{background:PC[currentScript.platform].bg,color:PC[currentScript.platform].text}}>{currentScript.platform}</span>
+                      <span className="pill" style={{background:'rgba(255,214,0,.12)',color:'#FFD600'}}>{currentScript.format}</span>
+                      <span className="pill" style={{background:'#1a1a1a',color:'#555'}}>⏱ {currentScript.duration}</span>
+                      <span className="pill" style={{background:'#1a1a1a',color:'#555'}}>👥 {currentScript.audience}</span>
+                    </div>
+                  </div>
+                  <button onClick={saveToLibrary} className="btn-gold flex-shrink-0" style={{whiteSpace:'nowrap'}}>
+                    💾 Guardar
+                  </button>
+                </div>
+                {currentScript.platformNote&&(
+                  <div className="mt-4 px-4 py-3 rounded-xl text-xs" style={{background:'rgba(255,214,0,.06)',color:'#888',borderLeft:'2px solid #FFD600'}}>
+                    💡 {currentScript.platformNote}
+                  </div>
+                )}
+              </div>
+
+              {/* Structure */}
+              <div className="card p-4">
+                <p className="text-xs font-semibold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Estructura del video</p>
+                <div className="flex flex-wrap gap-2">
+                  {currentScript.structure.map((s,i)=>(
+                    <span key={i} className="pill" style={{background:'#1a1a1a',color:'#666'}}>{i+1}. {s}</span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sections */}
+              {currentScript.sections.map((s,i)=>(
+                <ScriptSection key={i} section={s} delay={i+1}/>
+              ))}
+
+              <div className="flex gap-3">
+                <button onClick={()=>setTab('crear')} className="btn-ghost flex-1">✏️ Editar parámetros</button>
+                <button onClick={saveToLibrary} className="btn-gold flex-1">💾 Guardar en biblioteca</button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-24" style={{color:'#333'}}>
+              <div style={{fontSize:'3rem',opacity:.2}}>📄</div>
+              <p className="text-sm mt-3">Todavía no generaste ningún guión.</p>
+              <button onClick={()=>setTab('crear')} className="btn-ghost mt-4">Crear uno ahora</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* LIBRARY TAB */}
+      {tab==='biblioteca'&&(
+        <div className="space-y-4">
+          {library.length===0 ? (
+            <div className="text-center py-24" style={{color:'#333'}}>
+              <div style={{fontSize:'3rem',opacity:.2}}>📚</div>
+              <p className="text-sm mt-3">Tu biblioteca está vacía.</p>
+              <p className="text-xs mt-1" style={{color:'#2a2a2a'}}>Generá y guardá guiones para verlos acá.</p>
+              <button onClick={()=>setTab('crear')} className="btn-ghost mt-4">Crear primer guión</button>
+            </div>
+          ) : (
+            library.map((s,i)=>(
+              <div key={s.id} className={`card p-5 anim-fade-up delay-${i+1}`}>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-sm">{s.title}</h3>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      <span className="pill" style={{background:PC[s.platform].bg,color:PC[s.platform].text,fontSize:10}}>{s.platform}</span>
+                      <span className="pill" style={{background:'rgba(255,214,0,.1)',color:'#FFD600',fontSize:10}}>{s.format}</span>
+                      <span className="text-xs" style={{color:'#444',fontFamily:'DM Mono'}}>{fmtDate(s.created)}</span>
+                    </div>
+                    {viewScript===s.id&&(
+                      <div className="mt-4 space-y-3 anim-fade-up">
+                        {s.sections.map((sec,j)=>(
+                          <div key={j} className="p-4 rounded-xl" style={{background:'#181818',borderLeft:`3px solid ${sectionColors[sec.type]}`}}>
+                            <div className="font-semibold text-xs mb-2" style={{color:sectionColors[sec.type]}}>{sec.title}</div>
+                            <p className="text-sm leading-relaxed" style={{color:'#bbb'}}>{sec.content}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 flex-shrink-0">
+                    <button onClick={()=>setViewScript(viewScript===s.id?null:s.id)} className="btn-ghost text-xs px-3 py-2">
+                      {viewScript===s.id?'Ocultar':'Ver'}
+                    </button>
+                    <button onClick={()=>setLibrary(l=>l.filter(x=>x.id!==s.id))} className="btn-ghost p-2" style={{borderColor:'#ef444422'}}
+                      onMouseEnter={e=>{e.currentTarget.style.borderColor='#ef4444';}}
+                      onMouseLeave={e=>{e.currentTarget.style.borderColor='#ef444422';}}>
+                      <Ico.Trash size={13}/>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SECTION: CAROUSEL CREATOR
+═══════════════════════════════════════════════════════════ */
+const CSTYLES = {
+  'oscuro-dorado': {
+    name:'Oscuro Dorado', emoji:'✨',
+    bg:'#080808', color:'#fff', accent:'#FFD600', cardBg:'#111', border:'rgba(255,214,0,.2)',
+    hookSize:'2.2rem', numberColor:'rgba(255,214,0,.15)',
+  },
+  'minimal': {
+    name:'Minimal Blanco', emoji:'🤍',
+    bg:'#f8f8f8', color:'#111', accent:'#111', cardBg:'#efefef', border:'#d8d8d8',
+    hookSize:'2.2rem', numberColor:'rgba(0,0,0,.06)',
+  },
+  'bold-rojo': {
+    name:'Bold Impact', emoji:'🔴',
+    bg:'#060606', color:'#fff', accent:'#FF3B30', cardBg:'#111', border:'rgba(255,59,48,.25)',
+    hookSize:'2.4rem', numberColor:'rgba(255,59,48,.1)',
+  },
+  'lavanda': {
+    name:'Gradiente Lavanda', emoji:'💜',
+    bg:'linear-gradient(145deg,#1a1a2e,#16213e,#0f3460)', color:'#fff', accent:'#a78bfa', cardBg:'rgba(255,255,255,.07)', border:'rgba(167,139,250,.25)',
+    hookSize:'2rem', numberColor:'rgba(167,139,250,.15)',
+  },
+  'sage': {
+    name:'Sage Natural', emoji:'🌿',
+    bg:'#f4f0e8', color:'#2d2417', accent:'#4a7c59', cardBg:'#e8e2d6', border:'#c8bfaa',
+    hookSize:'2rem', numberColor:'rgba(74,124,89,.1)',
+  },
+};
+
+function genSlides(topic, n){
+  const hooks=[
+    {h:`Lo que nadie te cuenta sobre ${topic}`,s:'Deslizá y descubrí por qué todos lo hacen mal →'},
+    {h:`${topic}: la guía que todos necesitan`,s:'Guardá esto porque lo vas a volver a buscar ↓'},
+    {h:`Cometí estos errores con ${topic}`,s:'Para que vos no los repitas →'},
+    {h:`Dominá ${topic} en ${new Date().getFullYear()}`,s:'Todo lo que aprendí. Sin filtros.'},
+    {h:`¿Querés dominar ${topic}? Empezá acá`,s:'El punto de partida que nadie te dice →'},
+  ];
+  const pts=[
+    {emoji:'🎯',h:`Por qué ${topic} importa ahora`,b:`El momento para dominar ${topic} es este. Los que lo entiendan hoy van a tener una ventaja enorme. Te explico por qué y cómo aprovecharlo antes que el resto.`},
+    {emoji:'⚡',h:'El error que todos cometen',b:`La mayoría arranca con ${topic} enfocándose en lo incorrecto. Buscan resultados rápidos y se pierden los fundamentos. Resultado: frustración y abandono a las pocas semanas.`},
+    {emoji:'🔑',h:'La clave que cambia todo',b:`Después de probar todo sobre ${topic}, hay una sola cosa que marca la diferencia real: la consistencia estratégica. No más esfuerzo — mejor dirección.`},
+    {emoji:'📊',h:'Los números que importan',b:`No todas las métricas de ${topic} valen igual. Enfocate en las que te acercan a tu objetivo real. Todo lo demás es ruido que te distrae del camino.`},
+    {emoji:'🚀',h:'Cómo escalar los resultados',b:`Una vez que tenés la base de ${topic} bien construida, escalar es cuestión de sistema. Creá procesos replicables y dejá de depender de la inspiración.`},
+    {emoji:'💡',h:'El insight que lo simplifica todo',b:`La gente que domina ${topic} no trabaja más — trabaja diferente. Simplificá tu proceso, eliminá lo que no mueve la aguja y focalizate en lo que realmente convierte.`},
+    {emoji:'🎪',h:'Lo que sí funciona hoy',b:`En ${topic}, el contenido que gana es el que educa Y entretiene al mismo tiempo. Enseñá con ejemplos reales, no teoría. La práctica construye credibilidad.`},
+    {emoji:'🧠',h:'Mentalidad antes que táctica',b:`El 80% del éxito con ${topic} viene de la mentalidad correcta. Sin ella, las mejores tácticas del mundo no te van a funcionar. Acá está lo que tenés que trabajar primero.`},
+  ];
+  const ctas=[
+    {emoji:'🔖',h:'¿Te fue útil?',a:'Guardá este carrusel para cuando lo necesites',f:'Seguime para más contenido así cada semana'},
+    {emoji:'💬',h:'¿Cuál te resonó más?',a:'Contame en los comentarios 👇',f:'Y si conocés a alguien que necesite esto, compartíselo'},
+    {emoji:'📌',h:'Guardá este carrusel',a:`Es tu guía de referencia sobre ${topic}`,f:'Activá las notificaciones para no perderte nada'},
+  ];
+  const slides=[];
+  const hook=hooks[Math.floor(Math.random()*hooks.length)];
+  slides.push({id:Date.now(),type:'hook',headline:hook.h,subtitle:hook.s});
+  const count=Math.max(2,n-2);
+  [...pts].sort(()=>Math.random()-.5).slice(0,count).forEach((p,i)=>{
+    slides.push({id:Date.now()+i+1,type:'content',number:i+1,emoji:p.emoji,headline:p.h,body:p.b});
+  });
+  const cta=ctas[Math.floor(Math.random()*ctas.length)];
+  slides.push({id:Date.now()+99,type:'cta',emoji:cta.emoji,headline:cta.h,action:cta.a,follow:cta.f});
+  return slides;
+}
+
+function SlidePreview({slide,style,index,total,active,onClick}){
+  const s=CSTYLES[style];
+  const isGrad=s.bg.startsWith('linear');
+  const baseStyle={
+    background:s.bg, color:s.color,
+    border:`2px solid ${active?s.accent:s.border}`,
+    borderRadius:14, aspectRatio:'1',
+    display:'flex', flexDirection:'column',
+    padding:'18px 16px', cursor:'pointer', position:'relative', overflow:'hidden',
+    transition:'transform .2s, box-shadow .2s, border-color .2s',
+    boxShadow: active?`0 0 20px ${s.accent}33`:'none',
+    transform: active?'scale(1.02)':'scale(1)',
+    fontFamily:'Space Grotesk, sans-serif',
+    userSelect:'none',
+  };
+  const numStyle={position:'absolute',bottom:8,right:12,fontSize:'4rem',fontWeight:800,color:s.numberColor,lineHeight:1,pointerEvents:'none'};
+  return (
+    <div style={baseStyle} onClick={onClick}>
+      <div style={{position:'absolute',top:8,right:10,fontSize:9,fontWeight:700,letterSpacing:.5,color:s.accent,fontFamily:'DM Mono',opacity:.7}}>{index+1}/{total}</div>
+      {slide.type==='hook'&&(
+        <div style={{display:'flex',flexDirection:'column',justifyContent:'flex-end',height:'100%'}}>
+          <div style={{fontSize:'clamp(.9rem,3vw,1.3rem)',fontWeight:800,lineHeight:1.15,marginBottom:8,color:s.color}}>{slide.headline}</div>
+          <div style={{fontSize:11,color:s.accent,fontWeight:700,letterSpacing:.3}}>{slide.subtitle}</div>
+          <div style={numStyle}>01</div>
+        </div>
+      )}
+      {slide.type==='content'&&(
+        <>
+          <div style={{fontSize:'1.4rem',marginBottom:6}}>{slide.emoji}</div>
+          <div style={{fontSize:'clamp(.7rem,2.5vw,.9rem)',fontWeight:700,color:s.accent,marginBottom:6,lineHeight:1.2}}>{slide.headline}</div>
+          <div style={{fontSize:'clamp(.6rem,2vw,.75rem)',lineHeight:1.5,opacity:.82,flex:1}}>{slide.body}</div>
+          <div style={numStyle}>{String(slide.number).padStart(2,'0')}</div>
+        </>
+      )}
+      {slide.type==='cta'&&(
+        <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',height:'100%',textAlign:'center',gap:8}}>
+          <div style={{fontSize:'1.8rem'}}>{slide.emoji}</div>
+          <div style={{fontSize:'clamp(.8rem,2.5vw,1rem)',fontWeight:800,color:s.color}}>{slide.headline}</div>
+          <div style={{fontSize:'clamp(.6rem,2vw,.72rem)',opacity:.7,lineHeight:1.4}}>{slide.action}</div>
+          <div style={{background:s.accent,color:isGrad||s.bg.startsWith('#0')||s.bg.startsWith('#1')?'#000':'#fff',padding:'5px 14px',borderRadius:999,fontSize:10,fontWeight:700,marginTop:4}}>{slide.follow}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EditSlideModal({slide,onSave,onClose}){
+  const [f,setF]=useState({...slide});
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  return (
+    <div className="modal-bg" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="w-full max-w-md rounded-2xl overflow-hidden anim-scale" style={{background:'#111',border:'1px solid rgba(255,214,0,.2)'}}>
+        <div className="flex items-center justify-between px-6 py-4" style={{borderBottom:'1px solid #1e1e1e'}}>
+          <h2 className="font-bold" style={{color:'#FFD600'}}>Editar filmina {f.type==='hook'?'— Gancho':f.type==='cta'?'— CTA':`#${f.number}`}</h2>
+          <button onClick={onClose} style={{background:'#1a1a1a',border:'none',borderRadius:8,padding:'6px 8px',cursor:'pointer'}}><Ico.Close size={16} color="#888"/></button>
+        </div>
+        <div className="p-6 space-y-4">
+          {f.type==='hook'&&<>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Título principal</label>
+            <textarea value={f.headline} onChange={e=>set('headline',e.target.value)} rows={2} style={{resize:'none'}}/></div>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Subtítulo</label>
+            <input type="text" value={f.subtitle} onChange={e=>set('subtitle',e.target.value)}/></div>
+          </>}
+          {f.type==='content'&&<>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Emoji</label>
+            <input type="text" value={f.emoji} onChange={e=>set('emoji',e.target.value)} style={{maxWidth:80}}/></div>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Título</label>
+            <input type="text" value={f.headline} onChange={e=>set('headline',e.target.value)}/></div>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Cuerpo</label>
+            <textarea value={f.body} onChange={e=>set('body',e.target.value)} rows={4} style={{resize:'none'}}/></div>
+          </>}
+          {f.type==='cta'&&<>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Emoji</label>
+            <input type="text" value={f.emoji} onChange={e=>set('emoji',e.target.value)} style={{maxWidth:80}}/></div>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Título</label>
+            <input type="text" value={f.headline} onChange={e=>set('headline',e.target.value)}/></div>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Acción</label>
+            <input type="text" value={f.action} onChange={e=>set('action',e.target.value)}/></div>
+            <div><label className="block text-xs font-semibold mb-1.5" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Seguir / Compartir</label>
+            <input type="text" value={f.follow} onChange={e=>set('follow',e.target.value)}/></div>
+          </>}
+          <div className="flex gap-3 pt-1">
+            <button onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
+            <button onClick={()=>onSave(f)} className="btn-gold flex-1">Guardar cambios</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function generateCarouselHTML(slides, styleName, topic){
+  const s=CSTYLES[styleName];
+  const isGrad=s.bg.startsWith('linear');
+  const darkBg=s.bg.startsWith('#0')||s.bg.startsWith('#1')||isGrad;
+  const ctaTextColor=darkBg?'#000':'#fff';
+
+  const slideHTMLs = slides.map((sl,i)=>{
+    let inner='';
+    if(sl.type==='hook'){
+      inner=`<div class="slide-inner hook">
+        <div class="slide-num">${String(i+1).padStart(2,'0')}/${slides.length}</div>
+        <div class="hook-content">
+          <h1 class="hook-title">${sl.headline}</h1>
+          <p class="hook-sub">${sl.subtitle}</p>
+        </div>
+        <div class="bg-number">01</div>
+      </div>`;
+    } else if(sl.type==='content'){
+      inner=`<div class="slide-inner content">
+        <div class="slide-num">${String(i+1).padStart(2,'0')}/${slides.length}</div>
+        <div class="emoji">${sl.emoji}</div>
+        <h2 class="content-title">${sl.headline}</h2>
+        <p class="content-body">${sl.body}</p>
+        <div class="bg-number">${String(sl.number).padStart(2,'0')}</div>
+      </div>`;
+    } else {
+      inner=`<div class="slide-inner cta">
+        <div class="slide-num">${String(i+1).padStart(2,'0')}/${slides.length}</div>
+        <div class="cta-emoji">${sl.emoji}</div>
+        <h2 class="cta-title">${sl.headline}</h2>
+        <p class="cta-action">${sl.action}</p>
+        <div class="cta-btn">${sl.follow}</div>
+      </div>`;
+    }
+    return `<div class="slide" id="slide-${i}" style="display:${i===0?'flex':'none'}">${inner}</div>`;
+  }).join('');
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Carrusel: ${topic}</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;800&family=DM+Mono:wght@500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050505;font-family:'Space Grotesk',sans-serif;overflow:hidden}
+.viewer{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;position:relative}
+.slide{width:min(90vw,90vh,540px);height:min(90vw,90vh,540px);background:${s.bg};color:${s.color};border-radius:20px;position:relative;overflow:hidden;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.6);animation:slideIn .35s cubic-bezier(.22,1,.36,1)}
+@keyframes slideIn{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.slide-inner{width:100%;height:100%;padding:clamp(20px,4%,40px);display:flex;flex-direction:column;position:relative}
+.slide-num{position:absolute;top:14px;right:18px;font-family:'DM Mono';font-size:11px;font-weight:500;color:${s.accent};opacity:.7;letter-spacing:.5px}
+.bg-number{position:absolute;bottom:-10px;right:10px;font-size:9rem;font-weight:800;color:${s.numberColor};line-height:1;pointer-events:none;user-select:none}
+/* Hook */
+.hook{justify-content:flex-end}
+.hook-content{margin-bottom:8px}
+.hook-title{font-size:clamp(1.6rem,4vw,2.6rem);font-weight:800;line-height:1.1;color:${s.color};margin-bottom:14px}
+.hook-sub{font-size:clamp(.85rem,2vw,1.05rem);color:${s.accent};font-weight:700;letter-spacing:.3px}
+/* Content */
+.content{justify-content:flex-start;gap:10px}
+.emoji{font-size:2.2rem;margin-bottom:4px}
+.content-title{font-size:clamp(1.1rem,3vw,1.5rem);font-weight:800;color:${s.accent};line-height:1.2;margin-bottom:10px}
+.content-body{font-size:clamp(.85rem,2vw,1rem);line-height:1.65;opacity:.88;flex:1}
+/* CTA */
+.cta{align-items:center;justify-content:center;text-align:center;gap:16px}
+.cta-emoji{font-size:3rem}
+.cta-title{font-size:clamp(1.3rem,3.5vw,1.9rem);font-weight:800;color:${s.color};line-height:1.15}
+.cta-action{font-size:clamp(.85rem,2vw,1rem);opacity:.72;line-height:1.5;max-width:80%}
+.cta-btn{background:${s.accent};color:${ctaTextColor};padding:12px 28px;border-radius:999px;font-size:.9rem;font-weight:700;margin-top:8px}
+/* Nav */
+.nav{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;z-index:10}
+.nav-btn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.1rem;backdrop-filter:blur(10px);transition:all .2s}
+.nav-btn:hover{background:rgba(255,255,255,.18);border-color:${s.accent}}
+.nav-btn:disabled{opacity:.25;cursor:default}
+.counter{color:rgba(255,255,255,.5);font-family:'DM Mono';font-size:13px;min-width:50px;text-align:center}
+.topic-label{position:fixed;top:20px;left:50%;transform:translateX(-50%);font-size:12px;color:rgba(255,255,255,.25);font-family:'DM Mono';letter-spacing:.5px;pointer-events:none}
+.hint{position:fixed;top:20px;right:24px;font-size:11px;color:rgba(255,255,255,.2);font-family:'DM Mono'}
+.dots{display:flex;gap:6px;align-items:center}
+.dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.2);transition:all .2s;cursor:pointer}
+.dot.active{background:${s.accent};width:18px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="viewer">
+  <div class="topic-label">${topic.toUpperCase()}</div>
+  <div class="hint">← → para navegar · ESC para cerrar</div>
+  ${slideHTMLs}
+</div>
+<div class="nav">
+  <button class="nav-btn" id="prev" onclick="go(-1)">←</button>
+  <div class="dots" id="dots"></div>
+  <span class="counter" id="counter">1 / ${slides.length}</span>
+  <button class="nav-btn" id="next" onclick="go(1)">→</button>
+</div>
+<script>
+let cur=0;const total=${slides.length};
+const dots=document.getElementById('dots');
+for(let i=0;i<total;i++){const d=document.createElement('div');d.className='dot'+(i===0?' active':'');d.onclick=()=>go(i-cur);dots.appendChild(d);}
+function go(dir){
+  const next=cur+dir;
+  if(next<0||next>=total)return;
+  document.getElementById('slide-'+cur).style.display='none';
+  cur=next;
+  const el=document.getElementById('slide-'+cur);
+  el.style.display='flex';
+  el.style.animation='none';el.offsetHeight;el.style.animation='';
+  document.getElementById('counter').textContent=(cur+1)+' / '+total;
+  document.getElementById('prev').disabled=cur===0;
+  document.getElementById('next').disabled=cur===total-1;
+  [...document.querySelectorAll('.dot')].forEach((d,i)=>{d.className='dot'+(i===cur?' active':'');});
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight')go(1);
+  if(e.key==='ArrowLeft')go(-1);
+  if(e.key==='Escape')window.close();
+});
+// Touch swipe
+let tx=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;});
+document.addEventListener('touchend',e=>{const dx=tx-e.changedTouches[0].clientX;if(Math.abs(dx)>50)go(dx>0?1:-1);});
+document.getElementById('prev').disabled=true;
+<\/script>
+</body>
+</html>`;
+}
+
+function CarouselView(){
+  const [tab,setTab]=useState('config');
+  const [topic,setTopic]=useState('');
+  const [styleName,setStyleName]=useState('oscuro-dorado');
+  const [numSlides,setNumSlides]=useState(7);
+  const [generating,setGenerating]=useState(false);
+  const [slides,setSlides]=useState(null);
+  const [activeIdx,setActiveIdx]=useState(0);
+  const [editing,setEditing]=useState(null);
+
+  function generate(){
+    if(!topic.trim())return;
+    setGenerating(true);
+    setTimeout(()=>{
+      setSlides(genSlides(topic,numSlides));
+      setActiveIdx(0);
+      setGenerating(false);
+      setTab('preview');
+    },1600);
+  }
+
+  function saveEdit(updated){
+    setSlides(prev=>prev.map(s=>s.id===updated.id?updated:s));
+    setEditing(null);
+  }
+
+  function openInChrome(){
+    const html=generateCarouselHTML(slides,styleName,topic);
+    const blob=new Blob([html],{type:'text/html'});
+    const url=URL.createObjectURL(blob);
+    window.open(url,'_blank');
+  }
+
+  const activeSlide = slides?.[activeIdx];
+
+  return (
+    <div className="p-6 space-y-6 max-w-5xl">
+      <div className="anim-fade-up">
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          🎠 Creador de Carruseles
+          <span className="pill text-xs ml-1" style={{background:'rgba(255,214,0,.12)',color:'#FFD600'}}>IA</span>
+        </h1>
+        <p className="text-sm mt-1" style={{color:'#444'}}>Generá filminas completas listas para publicar</p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 p-1 rounded-xl anim-fade-up delay-1" style={{background:'#111',border:'1px solid #1e1e1e',display:'inline-flex'}}>
+        {[{id:'config',label:'⚙️ Configurar'},{id:'preview',label:`🖼 Vista previa${slides?` (${slides.length})`:''}`,disabled:!slides}].map(t=>(
+          <button key={t.id} onClick={()=>!t.disabled&&setTab(t.id)}
+            className="px-4 py-2 rounded-lg text-sm font-semibold transition-all"
+            style={{background:t.id===tab?'#FFD600':'transparent',color:t.id===tab?'#080808':t.disabled?'#333':'#555',cursor:t.disabled?'not-allowed':'pointer'}}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* CONFIG TAB */}
+      {tab==='config'&&(
+        <div className="space-y-5 anim-fade-up delay-2">
+          <div className="card p-6" style={{borderColor:'rgba(255,214,0,.2)'}}>
+            <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Tema del carrusel *</label>
+            <input type="text" value={topic} onChange={e=>setTopic(e.target.value)}
+              placeholder="Ej: cómo crecer en Instagram desde cero, errores de emprendedores, productividad para creadores..."
+              style={{fontSize:16,padding:'14px 16px'}}
+              onKeyDown={e=>e.key==='Enter'&&generate()}/>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="card p-4">
+              <label className="block text-xs font-semibold mb-2" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Cantidad de filminas</label>
+              <select value={numSlides} onChange={e=>setNumSlides(+e.target.value)}>
+                {[5,7,8,10].map(n=><option key={n} value={n}>{n} filminas</option>)}
+              </select>
+            </div>
+            <div className="card p-4 sm:col-span-2">
+              <label className="block text-xs font-semibold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Estructura generada</label>
+              <div className="flex gap-2 flex-wrap">
+                {['🎣 Gancho','📌 Punto 1','📌 Punto 2','📌 ...','🔥 CTA'].map((l,i)=>(
+                  <span key={i} className="pill" style={{background:'#1a1a1a',color:'#666',fontSize:11}}>{l}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Style picker */}
+          <div>
+            <label className="block text-xs font-semibold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Estilo visual</label>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+              {Object.entries(CSTYLES).map(([key,s])=>(
+                <button key={key} onClick={()=>setStyleName(key)}
+                  className="rounded-2xl p-3 transition-all text-left"
+                  style={{background:s.bg,border:`2px solid ${key===styleName?s.accent:'transparent'}`,boxShadow:key===styleName?`0 0 16px ${s.accent}44`:'none',cursor:'pointer',aspectRatio:'1',display:'flex',flexDirection:'column',justifyContent:'space-between',position:'relative'}}>
+                  <div style={{fontSize:'1.4rem'}}>{s.emoji}</div>
+                  <div>
+                    <div style={{color:s.accent,fontWeight:700,fontSize:10,fontFamily:'Space Grotesk',lineHeight:1.2}}>{s.name}</div>
+                    <div style={{width:20,height:3,background:s.accent,borderRadius:2,marginTop:4}}/>
+                  </div>
+                  {key===styleName&&<div style={{position:'absolute',top:8,right:8,width:16,height:16,borderRadius:'50%',background:s.accent,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9}}>✓</div>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button onClick={generate} disabled={!topic.trim()} className="btn-gold w-full py-4 text-base"
+            style={{opacity:topic.trim()?1:.4,fontSize:16}}>
+            ✨ Generar carrusel con IA
+          </button>
+        </div>
+      )}
+
+      {/* PREVIEW TAB */}
+      {tab==='preview'&&(
+        <div className="space-y-5 anim-fade-up">
+          {generating?(
+            <div className="flex flex-col items-center justify-center py-24 space-y-4">
+              <div className="flex gap-2">{[0,1,2].map(i=><div key={i} style={{width:8,height:8,borderRadius:'50%',background:'#FFD600',animation:`pulse 1s ${i*.2}s infinite`}}/>)}</div>
+              <p className="text-sm" style={{color:'#555'}}>Generando filminas...</p>
+            </div>
+          ):slides&&(
+            <>
+              {/* Action bar */}
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <div>
+                  <div className="font-semibold">{topic}</div>
+                  <div className="text-xs mt-0.5" style={{color:'#555'}}>{slides.length} filminas · {CSTYLES[styleName].name}</div>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={()=>setTab('config')} className="btn-ghost text-sm">← Editar</button>
+                  <button onClick={openInChrome} className="btn-gold flex items-center gap-2">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="15" height="15"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    Abrir en Chrome
+                  </button>
+                </div>
+              </div>
+
+              {/* Big preview of active slide */}
+              <div className="flex gap-6 flex-col lg:flex-row">
+                <div style={{flex:'0 0 auto',width:'min(100%,360px)',margin:'0 auto'}}>
+                  <div style={{position:'relative'}}>
+                    <SlidePreview slide={activeSlide} style={styleName} index={activeIdx} total={slides.length} active={true} onClick={()=>{}}/>
+                    <button onClick={()=>setEditing(activeSlide)}
+                      className="absolute bottom-3 left-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                      style={{background:'rgba(0,0,0,.7)',color:'#FFD600',border:'1px solid rgba(255,214,0,.3)',backdropFilter:'blur(8px)'}}>
+                      ✏️ Editar esta filmina
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 px-1">
+                    <button onClick={()=>setActiveIdx(i=>Math.max(0,i-1))} className="btn-ghost text-xs py-1.5 px-3" disabled={activeIdx===0} style={{opacity:activeIdx===0?.3:1}}>← Anterior</button>
+                    <span className="text-xs font-mono" style={{color:'#555'}}>{activeIdx+1} / {slides.length}</span>
+                    <button onClick={()=>setActiveIdx(i=>Math.min(slides.length-1,i+1))} className="btn-ghost text-xs py-1.5 px-3" disabled={activeIdx===slides.length-1} style={{opacity:activeIdx===slides.length-1?.3:1}}>Siguiente →</button>
+                  </div>
+                </div>
+
+                {/* Strip */}
+                <div className="flex-1">
+                  <div className="text-xs font-semibold mb-3" style={{color:'#555',letterSpacing:'.5px',textTransform:'uppercase'}}>Todas las filminas — clic para editar</div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+                    {slides.map((sl,i)=>(
+                      <div key={sl.id} style={{position:'relative'}}>
+                        <SlidePreview slide={sl} style={styleName} index={i} total={slides.length} active={i===activeIdx} onClick={()=>setActiveIdx(i)}/>
+                        <button onClick={e=>{e.stopPropagation();setEditing(sl);}}
+                          style={{position:'absolute',bottom:4,right:4,background:'rgba(0,0,0,.7)',border:'1px solid #333',borderRadius:6,width:22,height:22,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10}}>
+                          ✏️
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="card p-4 flex items-center gap-3">
+                <div style={{fontSize:'1.2rem'}}>💡</div>
+                <p className="text-xs" style={{color:'#666',lineHeight:1.6}}>
+                  Hacé clic en cualquier filmina para seleccionarla, luego en ✏️ para editar el texto. Cuando estés listo, presioná <strong style={{color:'#FFD600'}}>Abrir en Chrome</strong> para ver la presentación completa con navegación por flechas y teclas.
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {editing&&<EditSlideModal slide={editing} onSave={saveEdit} onClose={()=>setEditing(null)}/>}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ROOT APP
+═══════════════════════════════════════════════════════════ */
+const NAV = [
+  { id:'dashboard', label:'Dashboard', Icon: Ico.Dashboard },
+  { id:'posts',     label:'Posts',     Icon: Ico.Posts },
+  { id:'calendar',  label:'Calendario',Icon: Ico.Calendar },
+  { id:'ideas',     label:'Ideas',     Icon: Ico.Ideas },
+  { id:'metrics',   label:'Métricas',  Icon: Ico.Metrics },
+  { id:'scripts',   label:'Guiones IA',Icon: Ico.Scripts },
+  { id:'carousel',  label:'Carruseles',Icon: ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3l-4 4-4-4"/></svg> },
+];
+
+function App(){
+  const [page,setPage]=useState('dashboard');
+  const [posts,setPosts]=useState(INIT_POSTS);
+
+  const PageComp = {
+    dashboard: <Dashboard posts={posts}/>,
+    posts:     <PostsView posts={posts} setPosts={setPosts}/>,
+    calendar:  <CalendarView posts={posts} setPosts={setPosts}/>,
+    ideas:     <IdeasView/>,
+    metrics:   <MetricsView/>,
+    scripts:   <ScriptsView/>,
+    carousel:  <CarouselView/>,
+  }[page];
+
+  return (
+    <div style={{display:'flex',minHeight:'100vh'}}>
+      {/* Sidebar */}
+      <aside className="sidebar" style={{width:220,background:'#0a0a0a',borderRight:'1px solid #1a1a1a',padding:'24px 12px',display:'flex',flexDirection:'column',position:'fixed',top:0,left:0,height:'100vh',zIndex:30,flexShrink:0}}>
+        {/* Logo */}
+        <div className="flex items-center gap-2 px-2 mb-8">
+          <Ico.Zap size={20}/>
+          <span className="font-bold text-base" style={{letterSpacing:'-.3px'}}>
+            <span style={{color:'#FFD600'}}>Content</span>
+            <span>Studio</span>
+          </span>
+        </div>
+
+        <nav className="space-y-0.5 flex-1">
+          {NAV.map(n=>(
+            <button key={n.id} onClick={()=>setPage(n.id)} className={`nav-item ${page===n.id?'active':''}`}>
+              <span className="nav-icon" style={{color:page===n.id?'#FFD600':'#3a3a3a'}}><n.Icon/></span>
+              {n.label}
+              {(n.id==='scripts'||n.id==='carousel')&&<span className="pill ml-auto" style={{background:'rgba(255,214,0,.12)',color:'#FFD600',fontSize:9}}>IA</span>}
+            </button>
+          ))}
+        </nav>
+
+        {/* Footer */}
+        <div className="px-2 pt-4" style={{borderTop:'1px solid #1a1a1a'}}>
+          <div className="text-xs" style={{color:'#2a2a2a',fontFamily:'DM Mono'}}>v2.0 · Content Studio</div>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <div className="main-content flex-1 overflow-auto" style={{marginLeft:220}}>
+        <div key={page} style={{minHeight:'100vh'}}>
+          {PageComp}
+        </div>
+      </div>
+
+      {/* Bottom nav (mobile) */}
+      <nav className="bottom-nav" style={{position:'fixed',bottom:0,left:0,right:0,background:'#0a0a0a',borderTop:'1px solid #1a1a1a',zIndex:30,padding:'8px 4px 12px',justifyContent:'space-around',alignItems:'center'}}>
+        {NAV.map(n=>(
+          <button key={n.id} onClick={()=>setPage(n.id)}
+            style={{display:'flex',flexDirection:'column',alignItems:'center',gap:3,background:'transparent',border:'none',cursor:'pointer',padding:'4px 6px',color:page===n.id?'#FFD600':'#3a3a3a',transition:'color .15s',minWidth:44}}>
+            <n.Icon/>
+            <span style={{fontSize:9,fontWeight:600,fontFamily:'Space Grotesk',letterSpacing:'.3px'}}>{n.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
